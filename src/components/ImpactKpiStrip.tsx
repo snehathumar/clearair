@@ -1,11 +1,13 @@
-import React from 'react';
-import type { AqiClassification, ImpactSummary } from '../utils/impactCalculator';
+import type { AqiClassification, ImpactSummary } from '../types/air.ts';
 
 interface ImpactKpiStripProps {
   impact: ImpactSummary;
   aqiInfo: AqiClassification;
 }
 
+/**
+ * Displays the four real-time household exposure and CO2e impact metrics with polite ARIA announcements.
+ */
 export function ImpactKpiStrip({ impact, aqiInfo }: ImpactKpiStripProps) {
   return (
     <div

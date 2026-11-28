@@ -1,15 +1,20 @@
-import React, { useState } from 'react';
-import { AirBriefingHero } from './components/AirBriefingHero';
-import { AssistantDrawer } from './components/AssistantDrawer';
-import { CommunityView } from './components/CommunityView';
-import { DailyPlannerView } from './components/DailyPlannerView';
-import { ImpactLedgerView } from './components/ImpactLedgerView';
-import { IndoorAirView } from './components/IndoorAirView';
-import { TailorPlanModal } from './components/TailorPlanModal';
-import { TopBar, type WorkspaceTab } from './components/TopBar';
-import { CITY_PRESETS } from './data/presets';
-import { useClearAirWorkspace } from './hooks/useClearAirWorkspace';
+import { useState } from 'react';
+import { AirBriefingHero } from './components/AirBriefingHero.tsx';
+import { AssistantDrawer } from './components/AssistantDrawer.tsx';
+import { CommunityView } from './components/CommunityView.tsx';
+import { DailyPlannerView } from './components/DailyPlannerView.tsx';
+import { ImpactLedgerView } from './components/ImpactLedgerView.tsx';
+import { IndoorAirView } from './components/IndoorAirView.tsx';
+import { TailorPlanModal } from './components/TailorPlanModal.tsx';
+import { TopBar } from './components/TopBar.tsx';
+import { CITY_PRESETS } from './constants/presets.ts';
+import { useClearAirWorkspace } from './hooks/useClearAirWorkspace.ts';
+import type { WorkspaceTab } from './types/air.ts';
 
+/**
+ * Root ClearAir application shell coordinating navigation tabs, workspace state,
+ * and accessible modal/drawer dialogs.
+ */
 export default function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('planner');
   const [isTailorOpen, setIsTailorOpen] = useState(false);
@@ -31,7 +36,7 @@ export default function App() {
     <div id="top" className="min-h-screen bg-slate-50 text-slate-900">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-white"
       >
         Skip to main content
       </a>
@@ -47,6 +52,7 @@ export default function App() {
           compact={activeTab !== 'planner'}
           profile={workspace.profile}
           plan={workspace.plan}
+          aqiInfo={workspace.aqiClassification}
           impact={workspace.impactSummary}
           presetCities={Object.keys(CITY_PRESETS)}
           onSelectPresetCity={workspace.selectPresetCity}

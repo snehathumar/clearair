@@ -8,7 +8,11 @@ import { createApiApp } from './src/server/apiRouter.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-async function startServer() {
+/**
+ * Boots the ClearAir HTTP server, mounting API routes and Vite middleware in dev
+ * or serving static production assets from `dist/` in production.
+ */
+async function startServer(): Promise<void> {
   const app = createApiApp();
   const isProd = process.env.NODE_ENV === 'production';
 
@@ -34,7 +38,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
-    console.log(`ClearAir server listening on http://localhost:${port}`);
+    console.info(`ClearAir server listening on http://localhost:${port}`);
   });
 }
 

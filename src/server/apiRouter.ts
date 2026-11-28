@@ -1,13 +1,19 @@
 import express, { type Express, type RequestHandler } from 'express';
+import { PROFILE_BOUNDS } from '../constants/aqi.ts';
 import type { HouseholdProfile, LiveAirCheckResult, SmogPlan } from '../types/air.ts';
-import { validateProfileInput } from '../utils/impactCalculator.ts';
+import { validateProfileInput } from '../utils/sanitization.ts';
 import {
   askSmogAssistant,
   checkLocalWinterAir,
   generateTailoredSmogPlan,
 } from './gemini.ts';
-import { createRateLimiter, sanitizeInputText } from './security.ts';
+import {
+  createRateLimiter,
+  normalizeProfilePayload,
+  sanitizeInputText,
+} from './security.ts';
 
+/** Injectable server AI handler signatures for testability. */
 export interface AiServiceHandlers {
   generateTailoredSmogPlan: (profile: HouseholdProfile) => Promise<SmogPlan>;
   checkLocalWinterAir: (city: string) => Promise<LiveAirCheckResult>;
@@ -18,6 +24,7 @@ export interface AiServiceHandlers {
   ) => Promise<string>;
 }
 
+/** Configuration options for `createApiApp`. */
 export interface ApiAppOptions {
   aiHandlers?: AiServiceHandlers;
   rateLimitMax?: number;
@@ -37,7 +44,7 @@ function mapAiErrorResponse(err: unknown, fallbackMessage: string): {
 
 /**
  * Builds the configured Express API application with security headers,
- * strict input validation, and rate limiting.
+ * strict input validation, and per-IP rate limiting.
  */
 export function createApiApp(options: ApiAppOptions = {}): Express {
   const handlers: AiServiceHandlers = options.aiHandlers ?? {
@@ -89,7 +96,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   app.post('/api/generate-plan', enforceAiRateLimit, async (req, res) => {
     try {
       const body = (req.body ?? {}) as Partial<HouseholdProfile>;
-      const cleanCity = sanitizeInputText(body.city, 100);
+      const cleanCity = sanitizeInputText(body.city, PROFILE_BOUNDS.maxCityLength);
       const validation = validateProfileInput({ ...body, city: cleanCity });
       if (!validation.valid) {
         return res.status(400).json({
@@ -98,18 +105,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
         });
       }
 
-      const profile: HouseholdProfile = {
-        city: cleanCity,
-        aqi: Number(body.aqi),
-        pm25: Number(body.pm25) || 50,
-        householdType: body.householdType || 'Parents & Young Kids',
-        householdSize: Number(body.householdSize) || 3,
-        commuteMode: body.commuteMode || 'Car / SUV',
-        heatingSource: body.heatingSource || 'Natural Gas',
-        sensitivity: body.sensitivity || 'Standard',
-        lifestyleNotes: sanitizeInputText(body.lifestyleNotes, 400),
-      };
-
+      const profile = normalizeProfilePayload(body, cleanCity);
       const plan = await handlers.generateTailoredSmogPlan(profile);
       return res.json({ plan });
     } catch (err) {
@@ -120,8 +116,8 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
 
   app.post('/api/air-check', enforceAiRateLimit, async (req, res) => {
     try {
-      const city = sanitizeInputText(req.body?.city, 100);
-      if (city.length < 2) {
+      const city = sanitizeInputText(req.body?.city, PROFILE_BOUNDS.maxCityLength);
+      if (city.length < PROFILE_BOUNDS.minCityLength) {
         return res.status(400).json({ error: 'Please provide a valid city name (2–100 chars).' });
       }
       const result = await handlers.checkLocalWinterAir(city);
@@ -139,23 +135,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
         return res.status(400).json({ error: 'Enter a question between 3 and 800 characters.' });
       }
       const rawProfile = req.body?.profile as Partial<HouseholdProfile> | undefined;
-      const cleanCity = sanitizeInputText(rawProfile?.city, 100);
+      const cleanCity = sanitizeInputText(rawProfile?.city, PROFILE_BOUNDS.maxCityLength);
       if (!rawProfile || !validateProfileInput({ ...rawProfile, city: cleanCity }).valid) {
         return res.status(400).json({ error: 'Invalid or missing active household profile.' });
       }
 
-      const safeProfile: HouseholdProfile = {
-        city: cleanCity,
-        aqi: Number(rawProfile.aqi),
-        pm25: Number(rawProfile.pm25) || 50,
-        householdType: rawProfile.householdType || 'Parents & Young Kids',
-        householdSize: Number(rawProfile.householdSize) || 3,
-        commuteMode: rawProfile.commuteMode || 'Car / SUV',
-        heatingSource: rawProfile.heatingSource || 'Natural Gas',
-        sensitivity: rawProfile.sensitivity || 'Standard',
-        lifestyleNotes: sanitizeInputText(rawProfile.lifestyleNotes, 400),
-      };
-
+      const safeProfile = normalizeProfilePayload(rawProfile, cleanCity);
       const adoptedTitles = Array.isArray(req.body?.adoptedTitles)
         ? req.body.adoptedTitles
             .map((t: unknown) => sanitizeInputText(t, 120))

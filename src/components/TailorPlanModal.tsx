@@ -1,14 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
-import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
-import type {
-  CommuteMode,
-  HeatingSource,
-  HouseholdProfile,
-  HouseholdType,
-  SensitivityLevel,
-} from '../types/air';
-import { estimatePm25FromAqi, validateProfileInput } from '../utils/impactCalculator';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog.ts';
+import type { HouseholdProfile } from '../types/air.ts';
+import { estimatePm25FromAqi } from '../utils/aqiUtils.ts';
+import { sanitizeInputText, validateProfileInput } from '../utils/sanitization.ts';
+import { TailorPlanFormFields, type TailorFormValues } from './TailorPlanFormFields.tsx';
 
 interface TailorPlanModalProps {
   isOpen: boolean;
@@ -19,34 +15,23 @@ interface TailorPlanModalProps {
   onSubmit: (profile: HouseholdProfile) => Promise<void>;
 }
 
-const HOUSEHOLD_TYPES: HouseholdType[] = [
-  'Parents & Young Kids',
-  'Multi-Gen with Seniors',
-  'School-Age Family',
-  'Couple / Single',
-];
+function toFormValues(profile: HouseholdProfile): TailorFormValues {
+  return {
+    city: profile.city,
+    aqi: String(profile.aqi),
+    householdType: profile.householdType,
+    householdSize: String(profile.householdSize),
+    commuteMode: profile.commuteMode,
+    heatingSource: profile.heatingSource,
+    sensitivity: profile.sensitivity,
+    lifestyleNotes: profile.lifestyleNotes,
+  };
+}
 
-const COMMUTE_MODES: CommuteMode[] = [
-  'Car / SUV',
-  'Two-Wheeler',
-  'Public Transit',
-  'Walk / Cycle',
-  'Work From Home',
-];
-
-const HEATING_SOURCES: HeatingSource[] = [
-  'Natural Gas',
-  'Electric / Heat Pump',
-  'Wood / Coal / Solid Fuel',
-  'Space Heaters',
-];
-
-const SENSITIVITY_LEVELS: SensitivityLevel[] = [
-  'Standard',
-  'Asthma / Respiratory',
-  'Young Infants / Seniors',
-];
-
+/**
+ * Accessible modal dialog allowing households to customize their city, AQI,
+ * commute, and heating fuel to generate a tailored winter smog plan.
+ */
 export function TailorPlanModal({
   isOpen,
   initialProfile,
@@ -55,39 +40,35 @@ export function TailorPlanModal({
   onClose,
   onSubmit,
 }: TailorPlanModalProps) {
-  const [city, setCity] = useState(initialProfile.city);
-  const [aqi, setAqi] = useState(String(initialProfile.aqi));
-  const [householdType, setHouseholdType] = useState<HouseholdType>(initialProfile.householdType);
-  const [householdSize, setHouseholdSize] = useState(String(initialProfile.householdSize));
-  const [commuteMode, setCommuteMode] = useState<CommuteMode>(initialProfile.commuteMode);
-  const [heatingSource, setHeatingSource] = useState<HeatingSource>(initialProfile.heatingSource);
-  const [sensitivity, setSensitivity] = useState<SensitivityLevel>(initialProfile.sensitivity);
-  const [lifestyleNotes, setLifestyleNotes] = useState(initialProfile.lifestyleNotes);
+  const [values, setValues] = useState<TailorFormValues>(() => toFormValues(initialProfile));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
-      setCity(initialProfile.city);
-      setAqi(String(initialProfile.aqi));
-      setHouseholdType(initialProfile.householdType);
-      setHouseholdSize(String(initialProfile.householdSize));
-      setCommuteMode(initialProfile.commuteMode);
-      setHeatingSource(initialProfile.heatingSource);
-      setSensitivity(initialProfile.sensitivity);
-      setLifestyleNotes(initialProfile.lifestyleNotes);
+      setValues(toFormValues(initialProfile));
       setFieldErrors({});
     }
   }, [isOpen, initialProfile]);
 
   if (!isOpen) return null;
 
+  const handleFieldChange = <K extends keyof TailorFormValues>(
+    field: K,
+    value: TailorFormValues[K]
+  ) => {
+    setValues((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numericAqi = Number(aqi);
-    const numericSize = Number(householdSize);
+    if (isGenerating) return;
+
+    const cleanCity = sanitizeInputText(values.city, 100);
+    const numericAqi = Number(values.aqi);
+    const numericSize = Number(values.householdSize);
     const check = validateProfileInput({
-      city,
+      city: cleanCity,
       aqi: numericAqi,
       householdSize: numericSize,
     });
@@ -99,15 +80,15 @@ export function TailorPlanModal({
 
     setFieldErrors({});
     await onSubmit({
-      city: city.trim(),
+      city: cleanCity,
       aqi: Math.round(numericAqi),
       pm25: estimatePm25FromAqi(numericAqi),
-      householdType,
+      householdType: values.householdType,
       householdSize: Math.round(numericSize),
-      commuteMode,
-      heatingSource,
-      sensitivity,
-      lifestyleNotes: lifestyleNotes.trim(),
+      commuteMode: values.commuteMode,
+      heatingSource: values.heatingSource,
+      sensitivity: values.sensitivity,
+      lifestyleNotes: sanitizeInputText(values.lifestyleNotes, 400),
     });
   };
 
@@ -140,166 +121,18 @@ export function TailorPlanModal({
             type="button"
             onClick={onClose}
             aria-label="Close tailor plan dialog"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="profile-city" className="block text-xs font-medium text-slate-700">
-                City or Neighborhood
-              </label>
-              <input
-                id="profile-city"
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g., Delhi NCR, Lahore, Milan"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              />
-              {fieldErrors.city && (
-                <p role="alert" className="mt-1 text-xs text-rose-700">
-                  {fieldErrors.city}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="profile-aqi" className="block text-xs font-medium text-slate-700">
-                Current Local AQI (10–999)
-              </label>
-              <input
-                id="profile-aqi"
-                type="number"
-                min={10}
-                max={999}
-                value={aqi}
-                onChange={(e) => setAqi(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              />
-              {fieldErrors.aqi && (
-                <p role="alert" className="mt-1 text-xs text-rose-700">
-                  {fieldErrors.aqi}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="profile-household-type"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Household Composition
-              </label>
-              <select
-                id="profile-household-type"
-                value={householdType}
-                onChange={(e) => setHouseholdType(e.target.value as HouseholdType)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              >
-                {HOUSEHOLD_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="profile-size" className="block text-xs font-medium text-slate-700">
-                Household Size (People)
-              </label>
-              <input
-                id="profile-size"
-                type="number"
-                min={1}
-                max={20}
-                value={householdSize}
-                onChange={(e) => setHouseholdSize(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              />
-              {fieldErrors.householdSize && (
-                <p role="alert" className="mt-1 text-xs text-rose-700">
-                  {fieldErrors.householdSize}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="profile-commute" className="block text-xs font-medium text-slate-700">
-                Primary Daily Commute
-              </label>
-              <select
-                id="profile-commute"
-                value={commuteMode}
-                onChange={(e) => setCommuteMode(e.target.value as CommuteMode)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              >
-                {COMMUTE_MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="profile-heating" className="block text-xs font-medium text-slate-700">
-                Heating & Cooking Fuel
-              </label>
-              <select
-                id="profile-heating"
-                value={heatingSource}
-                onChange={(e) => setHeatingSource(e.target.value as HeatingSource)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-              >
-                {HEATING_SOURCES.map((h) => (
-                  <option key={h} value={h}>
-                    {h}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="profile-sensitivity" className="block text-xs font-medium text-slate-700">
-              Respiratory Sensitivity
-            </label>
-            <select
-              id="profile-sensitivity"
-              value={sensitivity}
-              onChange={(e) => setSensitivity(e.target.value as SensitivityLevel)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-            >
-              {SENSITIVITY_LEVELS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="profile-notes" className="block text-xs font-medium text-slate-700">
-              Lifestyle & Schedule Notes (Optional)
-            </label>
-            <textarea
-              id="profile-notes"
-              rows={2}
-              value={lifestyleNotes}
-              onChange={(e) => setLifestyleNotes(e.target.value)}
-              placeholder="e.g., 7:30 AM school walk, ground floor apartment, toddler naps at noon..."
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-            />
-          </div>
+          <TailorPlanFormFields
+            values={values}
+            fieldErrors={fieldErrors}
+            onChange={handleFieldChange}
+          />
 
           {serverError && (
             <div
@@ -314,14 +147,14 @@ export function TailorPlanModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isGenerating}
-              className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
             >
               {isGenerating && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               <span>{isGenerating ? 'Generating AI Plan...' : 'Generate Tailored Plan'}</span>

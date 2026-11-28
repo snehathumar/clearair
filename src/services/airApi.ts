@@ -1,42 +1,67 @@
-import type { HouseholdProfile, LiveAirCheckResult, SmogPlan } from '../types/air';
+const DEFAULT_TIMEOUT_MS = 25_000;
 
-async function postJson<TResponse>(url: string, payload: unknown): Promise<TResponse> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+/**
+ * Typed HTTP error carrying server status code when available.
+ */
+export class ApiRequestError extends Error {
+  readonly status: number;
 
-  const data = (await response.json()) as Record<string, unknown>;
-  if (!response.ok) {
-    const message =
-      typeof data?.error === 'string' && data.error.trim().length > 0
-        ? data.error
-        : 'Request failed. Please try again.';
-    throw new Error(message);
+  constructor(message: string, status = 500) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
   }
-  return data as TResponse;
 }
 
-export async function requestTailoredPlan(profile: HouseholdProfile): Promise<SmogPlan> {
-  const data = await postJson<{ plan: SmogPlan }>('/api/generate-plan', profile);
-  return data.plan;
-}
+/**
+ * Executes a JSON POST request with an AbortController timeout and safe error parsing.
+ */
+export async function postJson<TResponse>(
+  url: string,
+  payload: unknown,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<TResponse> {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
-export async function requestLiveAirCheck(city: string): Promise<LiveAirCheckResult> {
-  const data = await postJson<{ result: LiveAirCheckResult }>('/api/air-check', { city });
-  return data.result;
-}
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
 
-export async function requestAssistantReply(
-  question: string,
-  profile: HouseholdProfile,
-  adoptedTitles: string[]
-): Promise<string> {
-  const data = await postJson<{ answer: string }>('/api/assistant', {
-    question,
-    profile,
-    adoptedTitles,
-  });
-  return String(data.answer);
+    let parsed: unknown;
+    try {
+      parsed = await response.json();
+    } catch {
+      throw new ApiRequestError('Received an unreadable response from the server.', response.status);
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      throw new ApiRequestError('Unexpected response format from server.', response.status);
+    }
+
+    const record = parsed as Record<string, unknown>;
+    if (!response.ok) {
+      const serverMessage =
+        typeof record.error === 'string' && record.error.trim().length > 0
+          ? record.error.trim()
+          : 'Request failed. Please try again.';
+      throw new ApiRequestError(serverMessage, response.status);
+    }
+
+    return parsed as TResponse;
+  } catch (err) {
+    if (err instanceof ApiRequestError) {
+      throw err;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new ApiRequestError('Request timed out. Please try again.', 408);
+    }
+    throw new ApiRequestError('Network error while contacting ClearAir service.', 0);
+  } finally {
+    clearTimeout(timerId);
+  }
 }

@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
-import type { SustainableSwap } from '../types/air';
-import type { ImpactLedgerItem, ImpactSummary } from '../utils/impactCalculator';
+import type { ImpactLedgerItem, ImpactSummary, SustainableSwap } from '../types/air.ts';
+import { formatMonthlySootGrams } from '../utils/impactCalculator.ts';
+import { ImpactLedgerTable } from './ImpactLedgerTable.tsx';
 
 interface ImpactLedgerViewProps {
   swaps: SustainableSwap[];
@@ -13,6 +14,10 @@ interface ImpactLedgerViewProps {
   onResetAdopted: () => void;
 }
 
+/**
+ * Interactive Impact Ledger comparing sustainable alternatives and presenting
+ * annual CO2e, monthly soot avoided, and indoor breathing air targets.
+ */
 export function ImpactLedgerView({
   swaps,
   ledgerItems,
@@ -25,8 +30,7 @@ export function ImpactLedgerView({
   const adoptedSet = useMemo(() => new Set(adoptedIds), [adoptedIds]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-      {/* Impact Explanation Banner */}
+    <section aria-label="Choice impact ledger" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
       <div className="rounded-xl border border-slate-200 bg-white p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -44,14 +48,14 @@ export function ImpactLedgerView({
             <button
               type="button"
               onClick={onAdoptRecommended}
-              className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-teal-800 whitespace-nowrap shrink-0"
+              className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-teal-800 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
             >
               Adopt All High-Impact Choices
             </button>
             <button
               type="button"
               onClick={onResetAdopted}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear Selections</span>
@@ -72,25 +76,20 @@ export function ImpactLedgerView({
           <div>
             <p className="text-xs text-slate-500">Direct Soot / PM2.5 Avoided</p>
             <p className="mt-1 font-mono-tabular text-xl font-semibold text-slate-900">
-              {(impact.dailyPm25AvoidedGrams * 30).toFixed(1)} g / month
+              {formatMonthlySootGrams(impact.dailyPm25AvoidedGrams)}
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Prevented from entering local winter fog
-            </p>
+            <p className="mt-0.5 text-xs text-slate-500">Prevented from entering local winter fog</p>
           </div>
           <div>
             <p className="text-xs text-slate-500">Indoor Breathing Air</p>
             <p className="mt-1 font-mono-tabular text-xl font-semibold text-teal-800">
               {impact.projectedIndoorPm25} ug/m3
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              WHO 24-hour guideline target is 15 ug/m3
-            </p>
+            <p className="mt-0.5 text-xs text-slate-500">WHO 24-hour guideline target is 15 ug/m3</p>
           </div>
         </div>
       </div>
 
-      {/* Sustainable Swaps Comparison */}
       <div className="mt-10">
         <h3 className="font-display text-lg font-bold text-slate-900">
           Sustainable Lifestyle Alternatives
@@ -132,7 +131,7 @@ export function ImpactLedgerView({
                         : `Adopt swap "${swap.sustainableAlternative}"`
                     }
                     onClick={() => onToggleAdopt(swap.id)}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 ${
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${
                       isAdopted
                         ? 'bg-teal-700 text-white hover:bg-teal-800'
                         : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -153,87 +152,7 @@ export function ImpactLedgerView({
         </div>
       </div>
 
-      {/* High-Density Tabular Impact Ledger */}
-      <div className="mt-10">
-        <h3 className="font-display text-lg font-bold text-slate-900">
-          Complete Choice Impact Ledger
-        </h3>
-        <p className="mt-1 text-xs text-slate-500">
-          Toggle any row to include or exclude it from your household's live projection.
-        </p>
-
-        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Status
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Choice & Category
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Why It Matters
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  CO2e / Day
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Soot / Day
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-semibold">
-                  Indoor Drop
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {ledgerItems.map((item) => {
-                const isAdopted = adoptedSet.has(item.id);
-                return (
-                  <tr
-                    key={item.id}
-                    className={`transition-colors duration-100 hover:bg-slate-50 ${
-                      isAdopted ? 'bg-teal-50/30' : ''
-                    }`}
-                  >
-                    <td className="px-4 py-3 align-top">
-                      <button
-                        type="button"
-                        aria-pressed={isAdopted}
-                        aria-label={`Toggle "${item.title}"`}
-                        onClick={() => onToggleAdopt(item.id)}
-                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
-                          isAdopted
-                            ? 'bg-teal-700 text-white'
-                            : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {isAdopted ? 'Active' : 'Enable'}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <p className="font-medium text-slate-900">{item.title}</p>
-                      <p className="mt-0.5 text-slate-500">{item.kind}</p>
-                    </td>
-                    <td className="max-w-md px-4 py-3 align-top leading-relaxed text-slate-600">
-                      {item.directImpactExplanation}
-                    </td>
-                    <td className="px-4 py-3 text-right align-top font-mono-tabular font-medium text-slate-900">
-                      {item.co2SavedKgPerDay.toFixed(1)} kg
-                    </td>
-                    <td className="px-4 py-3 text-right align-top font-mono-tabular font-medium text-slate-900">
-                      {item.pm25AvoidedGramsPerDay.toFixed(1)} g
-                    </td>
-                    <td className="px-4 py-3 text-right align-top font-mono-tabular font-medium text-teal-800">
-                      {item.indoorPm25ReductionPct > 0 ? `-${item.indoorPm25ReductionPct}%` : '—'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      <ImpactLedgerTable items={ledgerItems} adoptedSet={adoptedSet} onToggleAdopt={onToggleAdopt} />
+    </section>
   );
 }

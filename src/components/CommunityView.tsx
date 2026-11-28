@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Check, Copy, Users } from 'lucide-react';
-import type { CommunityAction } from '../types/air';
+import type { CommunityAction } from '../types/air.ts';
 
 interface CommunityViewProps {
   city: string;
@@ -8,6 +8,10 @@ interface CommunityViewProps {
   pledgeText: string;
 }
 
+/**
+ * Neighborhood & Community Actions view featuring organizer commitments
+ * and a clipboard-ready community pledge brief.
+ */
 export function CommunityView({ city, actions, pledgeText }: CommunityViewProps) {
   const [copied, setCopied] = useState(false);
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
@@ -27,7 +31,7 @@ export function CommunityView({ city, actions, pledgeText }: CommunityViewProps)
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+    <section aria-label="Neighborhood and community actions" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
       <div className="border-b border-slate-200 pb-5">
         <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
           Neighborhood & Community Actions · {city}
@@ -69,7 +73,7 @@ export function CommunityView({ city, actions, pledgeText }: CommunityViewProps)
                   type="button"
                   aria-pressed={joined}
                   onClick={() => toggleJoin(item.id)}
-                  className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors duration-150 ${
+                  className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${
                     joined
                       ? 'bg-teal-700 text-white hover:bg-teal-800'
                       : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -84,7 +88,6 @@ export function CommunityView({ city, actions, pledgeText }: CommunityViewProps)
         })}
       </div>
 
-      {/* Shareable Neighborhood Message */}
       <div className="mt-10 rounded-xl border border-slate-200 bg-white p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -99,7 +102,7 @@ export function CommunityView({ city, actions, pledgeText }: CommunityViewProps)
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-slate-800 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
           >
             {copied ? (
               <>
@@ -122,6 +125,6 @@ export function CommunityView({ city, actions, pledgeText }: CommunityViewProps)
           {copied ? 'Community brief copied to clipboard.' : ''}
         </p>
       </div>
-    </div>
+    </section>
   );
 }

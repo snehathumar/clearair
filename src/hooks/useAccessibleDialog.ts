@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -9,7 +9,14 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-export function useAccessibleDialog(isOpen: boolean, onClose: () => void) {
+/**
+ * Manages modal/drawer keyboard accessibility: traps Tab navigation inside the dialog,
+ * closes on Escape, and restores focus to the triggering element on close.
+ */
+export function useAccessibleDialog(
+  isOpen: boolean,
+  onClose: () => void
+): RefObject<HTMLDivElement | null> {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -28,30 +35,30 @@ export function useAccessibleDialog(isOpen: boolean, onClose: () => void) {
       firstTarget.focus();
     }
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
         onClose();
         return;
       }
 
-      if (e.key === 'Tab' && container) {
+      if (event.key === 'Tab' && container) {
         const focusable = Array.from(
           container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
         );
         if (focusable.length === 0) {
-          e.preventDefault();
+          event.preventDefault();
           return;
         }
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (e.shiftKey) {
+        if (event.shiftKey) {
           if (document.activeElement === first || !container.contains(document.activeElement)) {
-            e.preventDefault();
+            event.preventDefault();
             last.focus();
           }
         } else if (document.activeElement === last || !container.contains(document.activeElement)) {
-          e.preventDefault();
+          event.preventDefault();
           first.focus();
         }
       }

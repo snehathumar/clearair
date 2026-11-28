@@ -1,9 +1,15 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  buildAssistantSystemInstruction,
+  buildLiveAirPrompt,
+  buildSmogPlanPrompt,
+  GEMINI_MODEL_NAME,
+  SYSTEM_INSTRUCTION_PLAN,
+} from '../constants/prompts.ts';
 import type { HouseholdProfile, LiveAirCheckResult, SmogPlan } from '../types/air.ts';
-import { buildSmogPlanPrompt, parseSmogPlanResponse, SMOG_PLAN_SCHEMA } from './planSchema.ts';
+import { parseSmogPlanResponse } from './planParser.ts';
+import { SMOG_PLAN_SCHEMA } from './planSchema.ts';
 import { isSafeHttpUrl } from './security.ts';
-
-const MODEL_NAME = 'gemini-4-hydrogen';
 
 let cachedClient: { apiKey: string; client: GoogleGenAI } | null = null;
 
@@ -30,7 +36,7 @@ function getAiClient(): GoogleGenAI {
 }
 
 /**
- * Extracts approximate AQI and PM2.5 numbers from a plain-text air quality summary.
+ * Extracts approximate numeric AQI and PM2.5 readings from a plain-text air briefing.
  */
 export function extractLiveAirMetrics(summary: string): {
   estimatedAqi: number | null;
@@ -49,14 +55,16 @@ export function extractLiveAirMetrics(summary: string): {
   };
 }
 
+/**
+ * Generates a structured winter smog plan tailored to a household's location and profile.
+ */
 export async function generateTailoredSmogPlan(profile: HouseholdProfile): Promise<SmogPlan> {
   const ai = getAiClient();
   const response = await ai.models.generateContent({
-    model: MODEL_NAME,
+    model: GEMINI_MODEL_NAME,
     contents: buildSmogPlanPrompt(profile),
     config: {
-      systemInstruction:
-        'You are ClearAir, an urban air quality scientist and low-emission household advisor. Give specific, actionable, empathetic, scientifically accurate guidance tailored to winter thermal inversions and urban smog. Avoid generic fluff and clearly explain cause-and-effect impact.',
+      systemInstruction: SYSTEM_INSTRUCTION_PLAN,
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: 'application/json',
       responseSchema: SMOG_PLAN_SCHEMA,
@@ -71,14 +79,14 @@ export async function generateTailoredSmogPlan(profile: HouseholdProfile): Promi
   return parseSmogPlanResponse(rawText, profile.city);
 }
 
+/**
+ * Queries live local winter air quality and inversion drivers using Google Search grounding.
+ */
 export async function checkLocalWinterAir(city: string): Promise<LiveAirCheckResult> {
   const ai = getAiClient();
   const response = await ai.models.generateContent({
-    model: MODEL_NAME,
-    contents: `Check the latest winter air quality index (AQI), PM2.5 levels, and local weather inversion / smog drivers for ${city}. Provide:
-1) A short 2-sentence plain summary of current or typical late-November/winter smog conditions in ${city}.
-2) If reported, mention the approximate numeric AQI and PM2.5 (ug/m3).
-3) One sentence on local wind/temperature inversion behavior affecting when outdoor ventilation is safest.`,
+    model: GEMINI_MODEL_NAME,
+    contents: buildLiveAirPrompt(city),
     config: {
       tools: [{ googleSearch: {} }],
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -91,10 +99,7 @@ export async function checkLocalWinterAir(city: string): Promise<LiveAirCheckRes
     .map((chunk) => {
       const web = (chunk as { web?: { title?: string; uri?: string } }).web;
       if (!web?.uri || !isSafeHttpUrl(web.uri)) return null;
-      return {
-        title: web.title || web.uri,
-        uri: web.uri,
-      };
+      return { title: web.title || web.uri, uri: web.uri };
     })
     .filter((item): item is { title: string; uri: string } => item !== null)
     .slice(0, 4);
@@ -112,6 +117,9 @@ export async function checkLocalWinterAir(city: string): Promise<LiveAirCheckRes
   };
 }
 
+/**
+ * Answers a contextual family question grounded in the household's active smog profile.
+ */
 export async function askSmogAssistant(
   question: string,
   profile: HouseholdProfile,
@@ -119,19 +127,10 @@ export async function askSmogAssistant(
 ): Promise<string> {
   const ai = getAiClient();
   const response = await ai.models.generateContent({
-    model: MODEL_NAME,
+    model: GEMINI_MODEL_NAME,
     contents: `User question: ${question}`,
     config: {
-      systemInstruction: `You are ClearAir, a warm, practical air quality and low-emission family advisor.
-Active Household Context:
-- Location: ${profile.city} (AQI ${profile.aqi}, PM2.5 ~${profile.pm25} ug/m3)
-- Household: ${profile.householdType} (${profile.householdSize} people), Sensitivity: ${profile.sensitivity}
-- Commute: ${profile.commuteMode}, Heating/Cooking: ${profile.heatingSource}
-- Already adopted actions: ${adoptedTitles.length > 0 ? adoptedTitles.join('; ') : 'None selected yet'}
-
-Answer in 3–5 concise, well-structured sentences or brief bullet points without markdown clutter. Always include:
-1. A concrete action tailored to their household and current AQI.
-2. A clear explanation of the direct impact (both personal exposure reduction and community emissions avoided).`,
+      systemInstruction: buildAssistantSystemInstruction(profile, adoptedTitles),
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
     },
   });

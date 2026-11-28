@@ -1,101 +1,23 @@
-import type { HouseholdProfile, IaqHack, RoutineStep, SustainableSwap, TimeBlock } from '../types/air.ts';
-
-export interface AqiClassification {
-  label: 'Good' | 'Moderate' | 'Sensitive Groups' | 'Unhealthy' | 'Very Unhealthy' | 'Hazardous';
-  tone: 'good' | 'moderate' | 'caution' | 'alert' | 'severe';
-  guidance: string;
-}
-
-export function classifyAqi(aqi: number): AqiClassification {
-  const safeAqi = Number.isFinite(aqi) ? Math.max(0, Math.round(aqi)) : 0;
-  if (safeAqi <= 50) {
-    return {
-      label: 'Good',
-      tone: 'good',
-      guidance: 'Outdoor ventilation is safe throughout daylight hours.',
-    };
-  }
-  if (safeAqi <= 100) {
-    return {
-      label: 'Moderate',
-      tone: 'moderate',
-      guidance: 'Sensitive individuals should limit prolonged heavy exertion near traffic.',
-    };
-  }
-  if (safeAqi <= 150) {
-    return {
-      label: 'Sensitive Groups',
-      tone: 'caution',
-      guidance: 'Children, seniors, and asthma households should shorten outdoor rush-hour trips.',
-    };
-  }
-  if (safeAqi <= 200) {
-    return {
-      label: 'Unhealthy',
-      tone: 'alert',
-      guidance: 'Keep windows sealed during morning inversion; run indoor filtration.',
-    };
-  }
-  if (safeAqi <= 300) {
-    return {
-      label: 'Very Unhealthy',
-      tone: 'severe',
-      guidance: 'Shift exercise indoors, wear N95/FFP2 masks outside, and avoid combustion.',
-    };
-  }
-  return {
-    label: 'Hazardous',
-    tone: 'severe',
-    guidance: 'Strict indoor shelter recommended with continuous HEPA/MERV-13 filtration.',
-  };
-}
+import {
+  DEFAULT_OUTDOOR_PM25_UG_M3,
+  INDOOR_INFILTRATION_RATIO,
+  MAX_INDOOR_REDUCTION_PCT,
+  MAX_SINGLE_ITEM_REDUCTION_PCT,
+  MIN_OUTDOOR_PM25_UG_M3,
+  TREE_MONTHLY_CO2_KG,
+} from '../constants/aqi.ts';
+import type {
+  IaqHack,
+  ImpactLedgerItem,
+  ImpactSummary,
+  RoutineStep,
+  SustainableSwap,
+  TimeBlock,
+} from '../types/air.ts';
 
 /**
- * Inverse US EPA AQI piecewise linear estimate for PM2.5 (ug/m3).
+ * Combines routines, IAQ hacks, and lifestyle swaps into a unified impact ledger list.
  */
-export function estimatePm25FromAqi(aqi: number): number {
-  const clamped = Math.max(0, Math.min(500, Math.round(aqi)));
-  const breakpoints: Array<[number, number, number, number]> = [
-    [0, 50, 0, 12.0],
-    [51, 100, 12.1, 35.4],
-    [101, 150, 35.5, 55.4],
-    [151, 200, 55.5, 150.4],
-    [201, 300, 150.5, 250.4],
-    [301, 500, 250.5, 500.4],
-  ];
-
-  for (const [iLow, iHigh, cLow, cHigh] of breakpoints) {
-    if (clamped >= iLow && clamped <= iHigh) {
-      const pm = ((clamped - iLow) / (iHigh - iLow || 1)) * (cHigh - cLow) + cLow;
-      return Math.round(pm * 10) / 10;
-    }
-  }
-  return 350;
-}
-
-export interface ImpactLedgerItem {
-  id: string;
-  title: string;
-  kind: 'Routine' | 'Indoor Hack' | 'Sustainable Swap';
-  directImpactExplanation: string;
-  co2SavedKgPerDay: number;
-  pm25AvoidedGramsPerDay: number;
-  indoorPm25ReductionPct: number;
-}
-
-export interface ImpactSummary {
-  adoptedCount: number;
-  totalAvailableCount: number;
-  dailyCo2SavedKg: number;
-  monthlyCo2SavedKg: number;
-  yearlyCo2SavedKg: number;
-  dailyPm25AvoidedGrams: number;
-  baselineIndoorPm25: number;
-  indoorPm25ReductionPct: number;
-  projectedIndoorPm25: number;
-  equivalentTreesMonthly: number;
-}
-
 export function buildImpactLedgerItems(
   routines: RoutineStep[],
   iaqHacks: IaqHack[],
@@ -132,14 +54,19 @@ export function buildImpactLedgerItems(
   ];
 }
 
+/**
+ * Calculates cumulative household indoor PM2.5 exposure drops and emission savings
+ * using a multiplicative diminishing-returns model capped at 92%.
+ */
 export function calculateHouseholdImpact(
   outdoorPm25: number,
   items: ImpactLedgerItem[],
   adoptedIds: string[]
 ): ImpactSummary {
-  const safeOutdoorPm25 = Number.isFinite(outdoorPm25) ? Math.max(5, outdoorPm25) : 50;
-  // Unfiltered urban winter homes typically retain ~65% of ambient outdoor PM2.5 due to infiltration
-  const baselineIndoorPm25 = Math.round(safeOutdoorPm25 * 0.65 * 10) / 10;
+  const safeOutdoorPm25 = Number.isFinite(outdoorPm25)
+    ? Math.max(MIN_OUTDOOR_PM25_UG_M3, outdoorPm25)
+    : DEFAULT_OUTDOOR_PM25_UG_M3;
+  const baselineIndoorPm25 = Math.round(safeOutdoorPm25 * INDOOR_INFILTRATION_RATIO * 10) / 10;
 
   const adoptedSet = new Set(adoptedIds);
   const adoptedItems = items.filter((item) => adoptedSet.has(item.id));
@@ -149,24 +76,29 @@ export function calculateHouseholdImpact(
   let remainingIndoorFraction = 1;
 
   for (const item of adoptedItems) {
-    dailyCo2SavedKg += Math.max(0, item.co2SavedKgPerDay);
-    dailyPm25AvoidedGrams += Math.max(0, item.pm25AvoidedGramsPerDay);
-    const pct = Math.max(0, Math.min(90, item.indoorPm25ReductionPct));
+    const safeCo2 = Number.isFinite(item.co2SavedKgPerDay) ? Math.max(0, item.co2SavedKgPerDay) : 0;
+    const safePm = Number.isFinite(item.pm25AvoidedGramsPerDay)
+      ? Math.max(0, item.pm25AvoidedGramsPerDay)
+      : 0;
+    dailyCo2SavedKg += safeCo2;
+    dailyPm25AvoidedGrams += safePm;
+
+    const rawPct = Number.isFinite(item.indoorPm25ReductionPct) ? item.indoorPm25ReductionPct : 0;
+    const pct = Math.max(0, Math.min(MAX_SINGLE_ITEM_REDUCTION_PCT, rawPct));
     if (pct > 0) {
       remainingIndoorFraction *= 1 - pct / 100;
     }
   }
 
-  // Cap combined indoor PM2.5 reduction at 92% for realistic physical filtration ceilings
   const rawReductionPct = (1 - remainingIndoorFraction) * 100;
-  const indoorPm25ReductionPct = Math.min(92, Math.round(rawReductionPct));
+  const indoorPm25ReductionPct = Math.min(MAX_INDOOR_REDUCTION_PCT, Math.round(rawReductionPct));
   const projectedIndoorPm25 =
     Math.round(baselineIndoorPm25 * (1 - indoorPm25ReductionPct / 100) * 10) / 10;
 
   const roundedDailyCo2 = Math.round(dailyCo2SavedKg * 10) / 10;
   const monthlyCo2SavedKg = Math.round(roundedDailyCo2 * 30 * 10) / 10;
   const yearlyCo2SavedKg = Math.round(roundedDailyCo2 * 365);
-  const equivalentTreesMonthly = Math.round((monthlyCo2SavedKg / 1.8) * 10) / 10;
+  const equivalentTreesMonthly = Math.round((monthlyCo2SavedKg / TREE_MONTHLY_CO2_KG) * 10) / 10;
 
   return {
     adoptedCount: adoptedItems.length,
@@ -182,44 +114,32 @@ export function calculateHouseholdImpact(
   };
 }
 
-export function validateProfileInput(input: Partial<HouseholdProfile>): {
-  valid: boolean;
-  errors: Record<string, string>;
-} {
-  const errors: Record<string, string> = {};
-  const city = (input.city ?? '').trim();
-  if (city.length < 2) {
-    errors.city = 'Enter a city or neighborhood (at least 2 characters).';
-  }
-  const aqi = Number(input.aqi);
-  if (!Number.isFinite(aqi) || aqi < 10 || aqi > 999) {
-    errors.aqi = 'Enter a valid AQI between 10 and 999.';
-  }
-  const size = Number(input.householdSize);
-  if (!Number.isFinite(size) || size < 1 || size > 20) {
-    errors.householdSize = 'Household size must be between 1 and 20 people.';
-  }
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
-
+/**
+ * Filters routine steps by time-of-day block and case-insensitive search query.
+ */
 export function filterRoutines(
   routines: RoutineStep[],
   timeFilter: 'All' | TimeBlock,
   searchQuery: string
 ): RoutineStep[] {
-  const q = searchQuery.trim().toLowerCase();
-  return routines.filter((r) => {
-    const matchesTime = timeFilter === 'All' || r.timeBlock === timeFilter;
+  const query = searchQuery.trim().toLowerCase();
+  return routines.filter((step) => {
+    const matchesTime = timeFilter === 'All' || step.timeBlock === timeFilter;
     if (!matchesTime) return false;
-    if (!q) return true;
+    if (!query) return true;
     return (
-      r.title.toLowerCase().includes(q) ||
-      r.action.toLowerCase().includes(q) ||
-      r.directImpactExplanation.toLowerCase().includes(q) ||
-      r.category.toLowerCase().includes(q)
+      step.title.toLowerCase().includes(query) ||
+      step.action.toLowerCase().includes(query) ||
+      step.directImpactExplanation.toLowerCase().includes(query) ||
+      step.category.toLowerCase().includes(query)
     );
   });
+}
+
+/**
+ * Formats daily soot grams avoided into a monthly gram total string.
+ */
+export function formatMonthlySootGrams(dailyGrams: number): string {
+  const safe = Number.isFinite(dailyGrams) ? Math.max(0, dailyGrams) : 0;
+  return `${(safe * 30).toFixed(1)} g / month`;
 }

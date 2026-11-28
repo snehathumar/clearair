@@ -1,43 +1,10 @@
-/**
- * Validates that an external URL uses http/https and does not target
- * loopback, link-local, or private network ranges.
- */
-export function isSafeHttpUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return false;
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host === '0.0.0.0' ||
-      host === '169.254.169.254' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { PROFILE_BOUNDS } from '../constants/aqi.ts';
+import type { HouseholdProfile } from '../types/air.ts';
+import { isSafeHttpUrl, sanitizeInputText } from '../utils/sanitization.ts';
 
-/**
- * Strips ASCII control characters (except newlines/tabs when allowed) and trims text.
- */
-export function sanitizeInputText(raw: unknown, maxLength: number): string {
-  const str = typeof raw === 'string' ? raw : String(raw ?? '');
-  return str
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .trim()
-    .slice(0, maxLength);
-}
+export { isSafeHttpUrl, sanitizeInputText };
 
+/** Decision returned by the per-key fixed-window rate limiter. */
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
@@ -84,5 +51,25 @@ export function createRateLimiter(options: { windowMs: number; maxRequests: numb
       remaining: Math.max(0, maxRequests - existing.count),
       retryAfterSeconds: 0,
     };
+  };
+}
+
+/**
+ * Normalizes and sanitizes an untrusted household profile payload on the server.
+ */
+export function normalizeProfilePayload(
+  raw: Partial<HouseholdProfile>,
+  cleanCity: string
+): HouseholdProfile {
+  return {
+    city: cleanCity,
+    aqi: Number(raw.aqi),
+    pm25: Number(raw.pm25) || 50,
+    householdType: raw.householdType || 'Parents & Young Kids',
+    householdSize: Number(raw.householdSize) || 3,
+    commuteMode: raw.commuteMode || 'Car / SUV',
+    heatingSource: raw.heatingSource || 'Natural Gas',
+    sensitivity: raw.sensitivity || 'Standard',
+    lifestyleNotes: sanitizeInputText(raw.lifestyleNotes, PROFILE_BOUNDS.maxNotesLength),
   };
 }

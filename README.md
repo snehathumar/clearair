@@ -4,87 +4,98 @@ ClearAir is a GenAI-powered assistant that helps families and communities naviga
 
 ---
 
-## Core Capabilities
+## Problem Overview
 
-- **Tailored Low-Emission Daily Routine (`Daily Planner`)**: Time-blocked guidance across Morning, Midday, and Evening thermal-inversion windows with filterable steps, live search, and direct cause-and-effect explanations for each action.
-- **Indoor Air Quality Engineering (`Indoor Air`)**: Step-by-step household interventions across Free, Low Cost, and DIY tiers—including a high-flow MERV-13 Corsi-Rosenthal filter cube guide and window sealing strategies.
-- **Interactive Choice Impact Ledger (`Impact Ledger`)**: Real-time simulator calculating projected indoor PM2.5 (`ug/m3`), cumulative exposure reduction (using a diminishing-returns physical filtration model capped at 92%), daily/monthly/annual CO2e avoided (`kg`), particulate soot avoided (`g`), and equivalent urban tree-months.
-- **Live Local Air Check**: Grounded winter air-quality and inversion lookup powered by Gemini with Google Search grounding (`/api/air-check`), allowing households to sync live AQI estimates directly into their plan.
-- **ClearAir Winter Assistant**: Context-aware Q&A drawer (`/api/assistant`) grounded in the household's active city, AQI, fuel source, and already-adopted habits.
-- **Neighborhood & Community Actions (`Community`)**: Block-level and school-zone actions paired with a copyable community brief for apartment associations and parent groups.
+Winter thermal inversions trap fine particulate matter (`PM2.5`), nitrogen oxides (`NOx`), and indoor combustion aerosols near ground level. Generic air-quality dashboards rarely translate raw AQI readings into actionable household routines or explain how daily mobility, cooking, and filtration decisions change both personal exposure and neighborhood emissions. ClearAir bridges this gap with real-time exposure math, science-grounded IAQ guides, and server-side Gemini guidance.
 
 ---
 
-## Architecture & Tech Stack
+## Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons
-- **Backend**: Node.js (Express) serving API endpoints and Vite middleware in development (`server.ts`)
-- **GenAI Integration**: `@google/genai` (`gemini-4-hydrogen`) running strictly server-side with structured JSON schemas (`responseSchema`) and Google Search grounding (`googleSearch`)
-- **Persistence**: Client-side `localStorage` persistence for active household profiles and adopted choices, paired with instant deterministic presets (`Delhi NCR`, `Salt Lake City`, `Milan`) for zero-latency first paint
+- **Frontend**: React 19, TypeScript (`strict`, `noUnusedLocals`, `noUnusedParameters`), Vite, Tailwind CSS v4, Lucide Icons
+- **Backend**: Node.js (`v22+`), Express (`server.ts`, `src/server/apiRouter.ts`)
+- **GenAI Integration**: `@google/genai` (`gemini-4-hydrogen`) executed strictly server-side with structured JSON schemas and Google Search grounding (`googleSearch`)
+- **Testing & QA**: Vitest (`vitest run`), React Testing Library, `@testing-library/jest-dom`, `jsdom`, `@vitest/coverage-v8`, ESLint, Prettier
 
 ---
 
-## Project Structure
+## Architecture & Folder Tree
 
 ```text
-├── server.ts                        # Express + Vite entry point
+├── server.ts                        # Express + Vite dev/prod entry point
 ├── index.html                       # Document metadata & typography setup
+├── vitest.config.ts                 # Vitest + jsdom + V8 coverage config
+├── .eslintrc.cjs                    # ESLint rules (no console.log, strict equality)
+├── .prettierrc                      # Formatting configuration
+├── .env.example                     # Environment variable template (no secrets)
 ├── src/
-│   ├── App.tsx                      # Root workspace shell & view routing
+│   ├── App.tsx                      # Root workspace shell & semantic landmarks
 │   ├── main.tsx                     # App mount wrapped in ErrorBoundary
 │   ├── index.css                    # Tailwind CSS v4 entry & typography utilities
 │   ├── types/
-│   │   └── air.ts                   # Shared domain interfaces
-│   ├── data/
-│   │   ├── presets.ts               # Deterministic winter-smog city presets
-│   │   └── presets.test.ts          # Preset integrity tests (node:test)
-│   ├── services/
-│   │   └── airApi.ts                # Typed frontend API client
+│   │   └── air.ts                   # Shared TypeScript interfaces & strict unions
+│   ├── constants/
+│   │   ├── aqi.ts                   # EPA breakpoints, AQI thresholds & bounds
+│   │   ├── options.ts               # Form select options, filters & asset paths
+│   │   ├── prompts.ts               # Gemini prompt builders & starter questions
+│   │   ├── delhiRoutines.ts         # Delhi NCR routine & IAQ hack presets
+│   │   ├── delhiPreset.ts           # Delhi NCR preset bundle
+│   │   ├── saltLakePreset.ts        # Salt Lake City preset bundle
+│   │   ├── milanPreset.ts           # Milan preset bundle
+│   │   └── presets.ts               # Preset registry & starter selection helper
 │   ├── utils/
-│   │   ├── impactCalculator.ts      # AQI classification, PM2.5 conversion, impact math & validation
-│   │   └── impactCalculator.test.ts # Unit tests (node:test)
+│   │   ├── aqiUtils.ts              # AQI risk classification & PM2.5 estimator
+│   │   ├── sanitization.ts          # Input sanitization, URL safety & validation
+│   │   └── impactCalculator.ts      # Exposure reduction & CO2e ledger math
+│   ├── services/
+│   │   ├── airApi.ts                # Timeout-protected JSON fetch client
+│   │   └── aiService.ts             # Sanitized AI service with safe fallbacks
 │   ├── hooks/
-│   │   ├── useAccessibleDialog.ts   # Focus trap, Escape-to-close, and focus restoration
-│   │   └── useClearAirWorkspace.ts  # Workspace state, persistence, and AI action handlers
+│   │   ├── useAccessibleDialog.ts   # Focus trap, Escape handler & focus restore
+│   │   ├── useDebouncedValue.ts     # Debounced filter/search input hook
+│   │   ├── useAqiImpact.ts          # Memoized AQI risk & household impact math
+│   │   ├── workspaceStorage.ts      # Safe localStorage load/save helpers
+│   │   └── useClearAirWorkspace.ts  # State, persistence & duplicate-submit guards
 │   ├── server/
-│   │   ├── apiRouter.ts             # Express API router, validation, rate limiting & security headers
-│   │   ├── apiRouter.test.ts        # HTTP API integration tests (node:test)
-│   │   ├── gemini.ts                # Server-side @google/genai client & orchestration
-│   │   ├── planSchema.ts            # Structured JSON schema, prompt builder & response parser
-│   │   ├── planSchema.test.ts       # Schema parser & metric extraction tests (node:test)
-│   │   ├── security.ts              # URL validation, text sanitization & rate limiter
-│   │   └── security.test.ts         # Security unit tests (node:test)
-│   └── components/
-│       ├── ErrorBoundary.tsx        # Graceful render error recovery UI
-│       ├── TopBar.tsx               # Navigation header
-│       ├── AirBriefingHero.tsx      # Hero briefing & live air lookup
-│       ├── ImpactKpiStrip.tsx       # 4-column live household KPI strip
-│       ├── DailyPlannerView.tsx     # Filterable routine checklist & lifestyle swaps
-│       ├── IndoorAirView.tsx        # DIY filtration guide & IAQ hacks grid
-│       ├── ImpactLedgerView.tsx     # Swaps comparison & tabular impact ledger
-│       ├── CommunityView.tsx        # Neighborhood actions & copyable brief
-│       ├── TailorPlanModal.tsx      # Validated household profile modal
-│       └── AssistantDrawer.tsx      # Conversational assistant drawer
+│   │   ├── apiRouter.ts             # Express router, validation & rate limiting
+│   │   ├── gemini.ts                # Server-side @google/genai orchestration
+│   │   ├── planSchema.ts            # Structured JSON responseSchema definition
+│   │   ├── planParser.ts            # Enum normalization & bounds clamping
+│   │   └── security.ts              # Rate limiter, URL & payload sanitizers
+│   ├── components/
+│   │   ├── ErrorBoundary.tsx        # Graceful render error recovery UI
+│   │   ├── TopBar.tsx               # Header navigation & modal trigger
+│   │   ├── AirBriefingHero.tsx      # Hero briefing, presets & live air check
+│   │   ├── CompactAirSummary.tsx    # Compact briefing strip for sub-views
+│   │   ├── LiveAirBriefingCard.tsx  # Grounded live AQI card & safe links
+│   │   ├── ImpactKpiStrip.tsx       # 4-column polite live KPI metrics
+│   │   ├── DailyPlannerView.tsx     # Filterable routine & swap planner
+│   │   ├── RoutineCard.tsx          # Individual routine step card
+│   │   ├── SwapCard.tsx             # Habit-vs-alternative swap card
+│   │   ├── IndoorAirView.tsx        # MERV-13 DIY blueprint & IAQ hacks
+│   │   ├── IndoorHackCard.tsx       # Individual indoor air hack card
+│   │   ├── ImpactLedgerView.tsx     # Swaps & cumulative impact summary
+│   │   ├── ImpactLedgerTable.tsx    # Interactive choice impact table
+│   │   ├── CommunityView.tsx        # Neighborhood actions & clipboard brief
+│   │   ├── TailorPlanModal.tsx      # Accessible household customization dialog
+│   │   ├── TailorPlanFormFields.tsx # Validated profile input fields
+│   │   ├── SelectField.tsx          # Reusable accessible select control
+│   │   ├── AssistantDrawer.tsx      # Contextual Q&A drawer
+│   │   └── AssistantMessageList.tsx # Accessible conversation log
+│   ├── test/
+│   │   └── setup.ts                 # Vitest + jest-dom + jsdom setup
+│   └── __tests__/
+│       ├── aqiUtils.test.ts         # AQI math, edge cases & sanitization tests
+│       ├── aiService.test.ts        # Mocked AI responses, errors & fallbacks
+│       ├── App.test.tsx             # Component, form, ARIA & boundary tests
+│       └── serverApi.test.ts        # Express API, rate limit & schema tests
 ```
 
 ---
 
-## Getting Started
+## Environment Setup
 
-### Prerequisites
-
-- Node.js `v22+`
-- A Gemini API key set via environment variable `GEMINI_API_KEY` (see `.env.example`)
-
-### Installation
-
-```bash
-npm install
-```
-
-### Configure Environment
-
-Copy `.env.example` to `.env` (for local development) and set your key:
+Copy `.env.example` to `.env` for local development and set your Gemini API key:
 
 ```bash
 cp .env.example .env
@@ -92,23 +103,28 @@ cp .env.example .env
 
 ```env
 GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+APP_URL="http://localhost:3000"
 ```
-
-### Scripts
-
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Start the full-stack Express + Vite development server on port `3000` |
-| `npm run build` | Build the production frontend bundle into `dist/` |
-| `npm start` | Start the production Express server (`node server.ts`) |
-| `npm test` | Run unit tests for impact math, validation, URL safety, and rate limiting |
-| `npm run lint` | Run TypeScript type-checking (`tsc --noEmit`) |
 
 ---
 
-## Security, Efficiency & Accessibility
+## Running & Testing
 
-- **Server-Side API Key Isolation**: All `@google/genai` calls execute on the Express backend; `GEMINI_API_KEY` is never bundled into client code.
-- **Defense in Depth**: AI endpoints enforce request body size limits, schema/field validation, per-IP rate limiting (`429` with `Retry-After`), security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), and `http:`/`https:` public-host filtering on grounding URLs.
-- **Resource Efficiency**: Deterministic city presets provide immediate interactivity without unnecessary startup LLM calls; AI calls use `ThinkingLevel.LOW` and execute only on explicit user actions.
-- **Inclusive Design**: Native semantic landmarks, explicit `<label>` bindings, `aria-pressed` / `aria-live` state announcements, non-color-only severity labels, `prefers-reduced-motion` support, and keyboard-accessible modal/drawer focus management (`Tab` trapping, `Escape` to close, focus restoration).
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start the full-stack Express + Vite dev server on port `3000` |
+| `npm run build` | Build the production frontend bundle into `dist/` |
+| `npm start` | Start the production Express server (`node server.ts`) |
+| `npm run lint` | Run strict TypeScript checking (`tsc --noEmit`) |
+| `npm test` | Run all Vitest unit, service, component, and API tests |
+| `npm run test:coverage` | Run Vitest with V8 code coverage reporting |
+
+---
+
+## Key Edge Cases Handled
+
+- **Extreme & Invalid AQI Inputs**: `classifyAqi` and `estimatePm25FromAqi` safely clamp `0`, negative numbers, `NaN`, and severe pollution readings (`> 500`) without breaking UI or math.
+- **Physical Filtration Ceiling**: `calculateHouseholdImpact` uses multiplicative diminishing returns capped at `92%` indoor PM2.5 reduction so stacking multiple hacks remains physically realistic.
+- **Network Timeouts & Malformed AI Output**: `postJson` enforces an `AbortController` timeout (`25s`), handles unreadable JSON cleanly, and `aiService` supports deterministic local fallbacks.
+- **Rapid Duplicate Submissions**: In-flight `useRef` locks prevent double-clicks or rapid form resubmissions from firing duplicate concurrent API requests.
+- **Security & Accessibility**: Sanitizes user text on both client and server, filters grounding links to public `http:`/`https:` hosts, traps keyboard focus in dialogs, provides a skip-to-content link, and announces dynamic KPI/assistant changes via `aria-live="polite"`.
