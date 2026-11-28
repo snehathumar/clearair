@@ -1,5 +1,7 @@
-import { Check } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { getAdoptedCardClass } from '../constants/uiStyles.ts';
 import type { RoutineStep } from '../types/air.ts';
+import { AdoptionToggleButton } from './ui/AdoptionToggleButton.tsx';
 
 interface RoutineCardProps {
   step: RoutineStep;
@@ -10,12 +12,13 @@ interface RoutineCardProps {
 /**
  * Displays a single low-emission daily routine action with its direct impact explanation.
  */
-export function RoutineCard({ step, isAdopted, onToggleAdopt }: RoutineCardProps) {
+export function RoutineCard({ step, isAdopted, onToggleAdopt }: RoutineCardProps): ReactElement {
   return (
     <article
-      className={`rounded-xl border p-5 transition-colors duration-150 ${
-        isAdopted ? 'border-teal-300 bg-teal-50/35' : 'border-slate-200 bg-white'
-      }`}
+      className={getAdoptedCardClass(
+        isAdopted,
+        'rounded-xl border p-5 transition-colors duration-150'
+      )}
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
@@ -45,20 +48,14 @@ export function RoutineCard({ step, isAdopted, onToggleAdopt }: RoutineCardProps
           <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{step.action}</p>
         </div>
 
-        <button
-          type="button"
-          aria-pressed={isAdopted}
-          aria-label={isAdopted ? `Remove "${step.title}"` : `Adopt "${step.title}"`}
-          onClick={() => onToggleAdopt(step.id)}
-          className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${
-            isAdopted
-              ? 'bg-teal-700 text-white hover:bg-teal-800'
-              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          {isAdopted && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-          <span>{isAdopted ? 'Adopted' : 'Adopt Routine'}</span>
-        </button>
+        <AdoptionToggleButton
+          isAdopted={isAdopted}
+          onToggle={() => onToggleAdopt(step.id)}
+          ariaLabel={isAdopted ? `Remove "${step.title}"` : `Adopt "${step.title}"`}
+          activeLabel="Adopted"
+          inactiveLabel="Adopt Routine"
+          minHeightClass="min-h-[40px]"
+        />
       </div>
 
       <div className="mt-4 border-t border-slate-100 pt-3">

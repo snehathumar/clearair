@@ -1,4 +1,6 @@
+import type { ReactElement } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { FOCUS_RING_TEAL_TIGHT } from '../constants/uiStyles.ts';
 import type { LiveAirCheckResult } from '../types/air.ts';
 import { isSafeHttpUrl } from '../utils/sanitization.ts';
 
@@ -11,8 +13,12 @@ interface LiveAirBriefingCardProps {
  * Renders the grounded local air quality briefing returned by `/api/air-check`,
  * verifying external source links before rendering.
  */
-export function LiveAirBriefingCard({ result, onApplyLiveAqi }: LiveAirBriefingCardProps) {
+export function LiveAirBriefingCard({
+  result,
+  onApplyLiveAqi,
+}: LiveAirBriefingCardProps): ReactElement {
   const safeSources = result.sources.filter((src) => isSafeHttpUrl(src.uri));
+  const liveAqi = result.estimatedAqi;
 
   return (
     <div
@@ -20,16 +26,14 @@ export function LiveAirBriefingCard({ result, onApplyLiveAqi }: LiveAirBriefingC
       className="mt-3 rounded-lg border border-teal-200 bg-teal-50/60 p-3.5 text-xs text-slate-700"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-slate-900">
-          Live Air Briefing · {result.city}
-        </span>
-        {result.estimatedAqi !== null && (
+        <span className="font-semibold text-slate-900">Live Air Briefing · {result.city}</span>
+        {liveAqi !== null && (
           <button
             type="button"
-            onClick={() => onApplyLiveAqi(result.estimatedAqi!, result.estimatedPm25)}
-            className="rounded font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1"
+            onClick={() => onApplyLiveAqi(liveAqi, result.estimatedPm25)}
+            className={`rounded font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950 ${FOCUS_RING_TEAL_TIGHT}`}
           >
-            Sync AQI {result.estimatedAqi} to Plan
+            Sync AQI {liveAqi} to Plan
           </button>
         )}
       </div>
@@ -43,7 +47,7 @@ export function LiveAirBriefingCard({ result, onApplyLiveAqi }: LiveAirBriefingC
               href={src.uri}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1"
+              className={`inline-flex items-center gap-1 rounded text-teal-800 hover:underline ${FOCUS_RING_TEAL_TIGHT}`}
             >
               <span className="max-w-[180px] truncate">{src.title}</span>
               <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />

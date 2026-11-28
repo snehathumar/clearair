@@ -8,19 +8,29 @@ function ThrowingWidget(): never {
   throw new Error('Test render failure');
 }
 
+function assertStrictHeadingHierarchy(container: HTMLElement): void {
+  const headings = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+  const h1Count = headings.filter((el) => el.tagName === 'H1').length;
+  expect(h1Count).toBe(1);
+
+  let previousLevel = 1;
+  for (const heading of headings) {
+    const level = Number(heading.tagName.slice(1));
+    expect(level).toBeLessThanOrEqual(previousLevel + 1);
+    previousLevel = level;
+  }
+}
+
 describe('ClearAir App Integration & Accessibility', () => {
   it('renders semantic landmarks, skip link, and default Delhi NCR briefing', () => {
-    render(<App />);
+    const { container } = render(<App />);
 
     const skipLink = screen.getByRole('link', { name: 'Skip to main content' });
     expect(skipLink).toHaveAttribute('href', '#main-content');
-
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: /Navigate winter smog with measurable daily choices/i })
-    ).toBeInTheDocument();
+    assertStrictHeadingHierarchy(container);
   });
 
   it('updates live impact metrics when toggling a routine and filters routines', () => {
@@ -42,23 +52,31 @@ describe('ClearAir App Integration & Accessibility', () => {
     expect(screen.getByText(/Po Valley winds/i)).toBeInTheDocument();
   });
 
-  it('navigates across Indoor Air, Impact Ledger, and Community tabs', () => {
-    render(<App />);
+  it('preserves strict heading hierarchy across Indoor Air, Impact Ledger, and Community tabs', () => {
+    const { container } = render(<App />);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Indoor Air' })[0]);
     expect(screen.getByText(/Build a High-Flow MERV-13 Room Scrubber/i)).toBeInTheDocument();
+    assertStrictHeadingHierarchy(container);
     fireEvent.click(screen.getByRole('button', { name: 'DIY' }));
     expect(screen.getByText(/DIY Corsi-Rosenthal MERV-13 Filter Cube/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Impact Ledger' })[0]);
     expect(screen.getByText('Complete Choice Impact Ledger')).toBeInTheDocument();
+    assertStrictHeadingHierarchy(container);
     fireEvent.click(screen.getByRole('button', { name: 'Adopt All High-Impact Choices' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear Selections' }));
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Community' })[0]);
     expect(screen.getByText(/School Gate Engine-Off Zone/i)).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Commit to This Action' })[0]);
-    expect(screen.getByRole('button', { name: 'Committed to Organize' })).toBeInTheDocument();
+    assertStrictHeadingHierarchy(container);
+    const commitBtn = screen.getByRole('button', {
+      name: /Commit to "School Gate Engine-Off Zone"/i,
+    });
+    fireEvent.click(commitBtn);
+    expect(
+      screen.getByRole('button', { name: /Leave "School Gate Engine-Off Zone"/i })
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('checks live local air and syncs live AQI to household plan', async () => {
@@ -89,7 +107,7 @@ describe('ClearAir App Integration & Accessibility', () => {
     expect(screen.getByText(/AQI 365 \(Hazardous\)/i)).toBeInTheDocument();
   });
 
-  it('validates and submits TailorPlanModal cleanly', async () => {
+  it('links validation errors with aria-invalid and aria-describedby in TailorPlanModal', async () => {
     const customPlan = { ...CITY_PRESETS['Milan'].plan, city: 'Jaipur', source: 'ai' as const };
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ plan: customPlan }), { status: 200 })
@@ -104,7 +122,11 @@ describe('ClearAir App Integration & Accessibility', () => {
     fireEvent.change(cityInput, { target: { value: ' ' } });
     fireEvent.change(aqiInput, { target: { value: '1500' } });
     fireEvent.click(screen.getByRole('button', { name: 'Generate Tailored Plan' }));
-    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
+
+    expect(cityInput).toHaveAttribute('aria-invalid', 'true');
+    expect(cityInput).toHaveAttribute('aria-describedby', 'profile-city-error');
+    expect(aqiInput).toHaveAttribute('aria-invalid', 'true');
+    expect(aqiInput).toHaveAttribute('aria-describedby', 'profile-aqi-error');
 
     fireEvent.change(cityInput, { target: { value: 'Jaipur' } });
     fireEvent.change(aqiInput, { target: { value: '280' } });
@@ -115,7 +137,7 @@ describe('ClearAir App Integration & Accessibility', () => {
     });
   });
 
-  it('renders AssistantDrawer error state cleanly when AI request fails', async () => {
+  it('links AssistantDrawer input errors and renders server errors cleanly', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ error: 'GEMINI_API_KEY is not configured.' }), {
         status: 503,
@@ -126,6 +148,11 @@ describe('ClearAir App Integration & Accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask ClearAir Assistant' }));
 
     const input = screen.getByLabelText('Ask a winter smog question');
+    fireEvent.change(input, { target: { value: 'hi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send question' }));
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'assistant-question-error');
+
     fireEvent.change(input, { target: { value: 'Should we run the box fan purifier overnight?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send question' }));
 

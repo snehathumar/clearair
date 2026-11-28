@@ -135,7 +135,8 @@ export const SALT_LAKE_PRESET: CityPreset = {
         id: 'slc-c1',
         title: 'PTA Idle-Free Carpool Pledge',
         participantsTarget: '25 school families',
-        description: 'Distribute windshield frost covers and set up shared morning walk-train routes.',
+        description:
+          'Distribute windshield frost covers and set up shared morning walk-train routes.',
         neighborhoodImpact: 'Cuts school-zone morning PM spikes during inversion alerts.',
       },
     ],

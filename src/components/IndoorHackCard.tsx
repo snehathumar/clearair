@@ -1,5 +1,7 @@
-import { Check } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { getAdoptedCardClass } from '../constants/uiStyles.ts';
 import type { IaqHack } from '../types/air.ts';
+import { AdoptionToggleButton } from './ui/AdoptionToggleButton.tsx';
 
 interface IndoorHackCardProps {
   hack: IaqHack;
@@ -10,12 +12,17 @@ interface IndoorHackCardProps {
 /**
  * Displays a single indoor air quality engineering hack with cost tier and scientific mechanism.
  */
-export function IndoorHackCard({ hack, isAdopted, onToggleAdopt }: IndoorHackCardProps) {
+export function IndoorHackCard({
+  hack,
+  isAdopted,
+  onToggleAdopt,
+}: IndoorHackCardProps): ReactElement {
   return (
     <article
-      className={`flex flex-col justify-between rounded-xl border p-5 transition-colors duration-150 ${
-        isAdopted ? 'border-teal-300 bg-teal-50/35' : 'border-slate-200 bg-white'
-      }`}
+      className={getAdoptedCardClass(
+        isAdopted,
+        'flex flex-col justify-between rounded-xl border p-5 transition-colors duration-150'
+      )}
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -40,20 +47,13 @@ export function IndoorHackCard({ hack, isAdopted, onToggleAdopt }: IndoorHackCar
           {hack.scienceMechanism}
         </p>
         <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            aria-pressed={isAdopted}
-            aria-label={isAdopted ? `Remove "${hack.title}"` : `Adopt "${hack.title}"`}
-            onClick={() => onToggleAdopt(hack.id)}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${
-              isAdopted
-                ? 'bg-teal-700 text-white hover:bg-teal-800'
-                : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {isAdopted && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-            <span>{isAdopted ? 'Active in Home' : 'Adopt Hack'}</span>
-          </button>
+          <AdoptionToggleButton
+            isAdopted={isAdopted}
+            onToggle={() => onToggleAdopt(hack.id)}
+            ariaLabel={isAdopted ? `Remove "${hack.title}"` : `Adopt "${hack.title}"`}
+            activeLabel="Active in Home"
+            inactiveLabel="Adopt Hack"
+          />
         </div>
       </div>
     </article>

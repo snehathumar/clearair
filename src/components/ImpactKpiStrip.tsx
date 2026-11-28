@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { AqiClassification, ImpactSummary } from '../types/air.ts';
 
 interface ImpactKpiStripProps {
@@ -8,7 +9,7 @@ interface ImpactKpiStripProps {
 /**
  * Displays the four real-time household exposure and CO2e impact metrics with polite ARIA announcements.
  */
-export function ImpactKpiStrip({ impact, aqiInfo }: ImpactKpiStripProps) {
+export function ImpactKpiStrip({ impact, aqiInfo }: ImpactKpiStripProps): ReactElement {
   return (
     <div
       aria-live="polite"
@@ -37,8 +38,7 @@ export function ImpactKpiStrip({ impact, aqiInfo }: ImpactKpiStripProps) {
       <div className="p-4 sm:p-5">
         <p className="text-xs font-medium text-slate-500">Monthly CO2e Avoided</p>
         <p className="mt-1.5 font-mono-tabular text-2xl font-semibold text-slate-900">
-          {impact.monthlyCo2SavedKg}{' '}
-          <span className="text-sm font-normal text-slate-500">kg</span>
+          {impact.monthlyCo2SavedKg} <span className="text-sm font-normal text-slate-500">kg</span>
         </p>
         <p className="mt-1 font-mono-tabular text-xs text-slate-500">
           {impact.dailyPm25AvoidedGrams} g soot avoided / day
@@ -49,9 +49,7 @@ export function ImpactKpiStrip({ impact, aqiInfo }: ImpactKpiStripProps) {
         <p className="text-xs font-medium text-slate-500">Adopted Household Choices</p>
         <p className="mt-1.5 font-mono-tabular text-2xl font-semibold text-slate-900">
           {impact.adoptedCount}{' '}
-          <span className="text-sm font-normal text-slate-500">
-            / {impact.totalAvailableCount}
-          </span>
+          <span className="text-sm font-normal text-slate-500">/ {impact.totalAvailableCount}</span>
         </p>
         <p className="mt-1 font-mono-tabular text-xs text-slate-500">
           {impact.equivalentTreesMonthly} urban tree-months / mo

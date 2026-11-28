@@ -1,3 +1,6 @@
+import type { ReactElement } from 'react';
+import { IMPACT_COPY } from '../constants/copy.ts';
+import { FOCUS_RING_TEAL_TIGHT } from '../constants/uiStyles.ts';
 import type { ImpactLedgerItem } from '../types/air.ts';
 
 interface ImpactLedgerTableProps {
@@ -10,15 +13,15 @@ interface ImpactLedgerTableProps {
  * Tabular impact breakdown enabling households to toggle any routine, IAQ hack,
  * or lifestyle swap and inspect its direct exposure and CO2e effect.
  */
-export function ImpactLedgerTable({ items, adoptedSet, onToggleAdopt }: ImpactLedgerTableProps) {
+export function ImpactLedgerTable({
+  items,
+  adoptedSet,
+  onToggleAdopt,
+}: ImpactLedgerTableProps): ReactElement {
   return (
     <div className="mt-10">
-      <h3 className="font-display text-lg font-bold text-slate-900">
-        Complete Choice Impact Ledger
-      </h3>
-      <p className="mt-1 text-xs text-slate-500">
-        Toggle any row to include or exclude it from your household's live projection.
-      </p>
+      <h2 className="font-display text-lg font-bold text-slate-900">{IMPACT_COPY.tableHeading}</h2>
+      <p className="mt-1 text-xs text-slate-500">{IMPACT_COPY.tableSubtitle}</p>
 
       <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full min-w-[720px] border-collapse text-left text-xs">
@@ -47,6 +50,9 @@ export function ImpactLedgerTable({ items, adoptedSet, onToggleAdopt }: ImpactLe
           <tbody className="divide-y divide-slate-100">
             {items.map((item) => {
               const isAdopted = adoptedSet.has(item.id);
+              const toggleClass = isAdopted
+                ? 'bg-teal-700 text-white'
+                : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100';
               return (
                 <tr
                   key={item.id}
@@ -60,11 +66,7 @@ export function ImpactLedgerTable({ items, adoptedSet, onToggleAdopt }: ImpactLe
                       aria-pressed={isAdopted}
                       aria-label={`Toggle "${item.title}"`}
                       onClick={() => onToggleAdopt(item.id)}
-                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1 ${
-                        isAdopted
-                          ? 'bg-teal-700 text-white'
-                          : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                      }`}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${FOCUS_RING_TEAL_TIGHT} ${toggleClass}`}
                     >
                       {isAdopted ? 'Active' : 'Enable'}
                     </button>

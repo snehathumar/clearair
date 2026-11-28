@@ -41,14 +41,64 @@ function normalizeDomain(val: string): SustainableSwap['domain'] {
 
 function clampNonNegative(value: unknown, max = 500): number {
   const num = Number(value);
-  if (!Number.isFinite(num)) return 0;
-  return Math.min(max, Math.max(0, Math.round(num * 10) / 10));
+  return Number.isFinite(num) ? Math.min(max, Math.max(0, Math.round(num * 10) / 10)) : 0;
 }
 
 function clampPct(value: unknown): number {
   const num = Number(value);
-  if (!Number.isFinite(num)) return 0;
-  return Math.min(80, Math.max(0, Math.round(num)));
+  return Number.isFinite(num) ? Math.min(80, Math.max(0, Math.round(num))) : 0;
+}
+
+function mapRoutineStep(item: Record<string, unknown>, idx: number): RoutineStep {
+  return {
+    id: `ai-r-${idx}-${String(item.id ?? idx)}`,
+    timeBlock: normalizeTimeBlock(String(item.timeBlock ?? 'Morning')),
+    category: normalizeCategory(String(item.category ?? 'Indoor Air')),
+    title: String(item.title ?? 'Routine Action'),
+    action: String(item.action ?? ''),
+    directImpactExplanation: String(item.directImpactExplanation ?? ''),
+    co2SavedKgPerDay: clampNonNegative(item.co2SavedKgPerDay, 100),
+    pm25AvoidedGramsPerDay: clampNonNegative(item.pm25AvoidedGramsPerDay, 100),
+    indoorPm25ReductionPct: clampPct(item.indoorPm25ReductionPct),
+  };
+}
+
+function mapIaqHack(item: Record<string, unknown>, idx: number): IaqHack {
+  return {
+    id: `ai-h-${idx}-${String(item.id ?? idx)}`,
+    title: String(item.title ?? 'Indoor Air Hack'),
+    costTier: normalizeCostTier(String(item.costTier ?? 'Low Cost')),
+    roomFocus: String(item.roomFocus ?? 'Living Area'),
+    steps: String(item.steps ?? ''),
+    scienceMechanism: String(item.scienceMechanism ?? ''),
+    indoorPm25ReductionPct: clampPct(item.indoorPm25ReductionPct),
+    co2SavedKgPerDay: clampNonNegative(item.co2SavedKgPerDay, 100),
+    pm25AvoidedGramsPerDay: clampNonNegative(item.pm25AvoidedGramsPerDay, 100),
+  };
+}
+
+function mapSustainableSwap(item: Record<string, unknown>, idx: number): SustainableSwap {
+  return {
+    id: `ai-s-${idx}-${String(item.id ?? idx)}`,
+    domain: normalizeDomain(String(item.domain ?? 'Mobility')),
+    currentHabit: String(item.currentHabit ?? ''),
+    sustainableAlternative: String(item.sustainableAlternative ?? ''),
+    directImpactExplanation: String(item.directImpactExplanation ?? ''),
+    co2SavedKgPerDay: clampNonNegative(item.co2SavedKgPerDay, 100),
+    pm25AvoidedGramsPerDay: clampNonNegative(item.pm25AvoidedGramsPerDay, 100),
+    indoorPm25ReductionPct: clampPct(item.indoorPm25ReductionPct),
+    monthlySavingsLabel: String(item.monthlySavingsLabel ?? 'Emission reduction'),
+  };
+}
+
+function mapCommunityAction(item: Record<string, unknown>, idx: number): CommunityAction {
+  return {
+    id: `ai-c-${idx}-${String(item.id ?? idx)}`,
+    title: String(item.title ?? 'Community Action'),
+    participantsTarget: String(item.participantsTarget ?? 'Neighborhood group'),
+    description: String(item.description ?? ''),
+    neighborhoodImpact: String(item.neighborhoodImpact ?? ''),
+  };
 }
 
 /**
@@ -60,74 +110,23 @@ export function parseSmogPlanResponse(
   timestampLabel?: string
 ): SmogPlan {
   const parsed = JSON.parse(rawJson) as Record<string, unknown>;
-
-  const routines: RoutineStep[] = Array.isArray(parsed.routines)
-    ? parsed.routines.map((item: Record<string, unknown>, idx: number) => ({
-        id: `ai-r-${idx}-${String(item.id ?? idx)}`,
-        timeBlock: normalizeTimeBlock(String(item.timeBlock ?? 'Morning')),
-        category: normalizeCategory(String(item.category ?? 'Indoor Air')),
-        title: String(item.title ?? 'Routine Action'),
-        action: String(item.action ?? ''),
-        directImpactExplanation: String(item.directImpactExplanation ?? ''),
-        co2SavedKgPerDay: clampNonNegative(item.co2SavedKgPerDay, 100),
-        pm25AvoidedGramsPerDay: clampNonNegative(item.pm25AvoidedGramsPerDay, 100),
-        indoorPm25ReductionPct: clampPct(item.indoorPm25ReductionPct),
-      }))
-    : [];
-
-  const iaqHacks: IaqHack[] = Array.isArray(parsed.iaqHacks)
-    ? parsed.iaqHacks.map((item: Record<string, unknown>, idx: number) => ({
-        id: `ai-h-${idx}-${String(item.id ?? idx)}`,
-        title: String(item.title ?? 'Indoor Air Hack'),
-        costTier: normalizeCostTier(String(item.costTier ?? 'Low Cost')),
-        roomFocus: String(item.roomFocus ?? 'Living Area'),
-        steps: String(item.steps ?? ''),
-        scienceMechanism: String(item.scienceMechanism ?? ''),
-        indoorPm25ReductionPct: clampPct(item.indoorPm25ReductionPct),
-        co2SavedKgPerDay: clampNonNegative(item.co2SavedKgPerDay, 100),
-        pm25AvoidedGramsPerDay: clampNonNegative(item.pm25AvoidedGramsPerDay, 100),
-      }))
-    : [];
-
-  const swaps: SustainableSwap[] = Array.isArray(parsed.swaps)
-    ? parsed.swaps.map((item: Record<string, unknown>, idx: number) => ({
-        id: `ai-s-${idx}-${String(item.id ?? idx)}`,
-        domain: normalizeDomain(String(item.domain ?? 'Mobility')),
-        currentHabit: String(item.currentHabit ?? ''),
-        sustainableAlternative: String(item.sustainableAlternative ?? ''),
-        directImpactExplanation: String(item.directImpactExplanation ?? ''),
-        co2SavedKgPerDay: clampNonNegative(item.co2SavedKgPerDay, 100),
-        pm25AvoidedGramsPerDay: clampNonNegative(item.pm25AvoidedGramsPerDay, 100),
-        indoorPm25ReductionPct: clampPct(item.indoorPm25ReductionPct),
-        monthlySavingsLabel: String(item.monthlySavingsLabel ?? 'Emission reduction'),
-      }))
-    : [];
-
-  const communityActions: CommunityAction[] = Array.isArray(parsed.communityActions)
-    ? parsed.communityActions.map((item: Record<string, unknown>, idx: number) => ({
-        id: `ai-c-${idx}-${String(item.id ?? idx)}`,
-        title: String(item.title ?? 'Community Action'),
-        participantsTarget: String(item.participantsTarget ?? 'Neighborhood group'),
-        description: String(item.description ?? ''),
-        neighborhoodImpact: String(item.neighborhoodImpact ?? ''),
-      }))
-    : [];
-
-  const generatedLabel =
+  const generatedAt =
     timestampLabel ??
     `AI Tailored · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 
   return {
     city,
-    generatedAt: generatedLabel,
+    generatedAt,
     source: 'ai',
     cityBrief: String(parsed.cityBrief ?? ''),
     ventilationWindow: String(parsed.ventilationWindow ?? '13:30 – 15:00'),
     ventilationRationale: String(parsed.ventilationRationale ?? ''),
-    routines,
-    iaqHacks,
-    swaps,
-    communityActions,
+    routines: Array.isArray(parsed.routines) ? parsed.routines.map(mapRoutineStep) : [],
+    iaqHacks: Array.isArray(parsed.iaqHacks) ? parsed.iaqHacks.map(mapIaqHack) : [],
+    swaps: Array.isArray(parsed.swaps) ? parsed.swaps.map(mapSustainableSwap) : [],
+    communityActions: Array.isArray(parsed.communityActions)
+      ? parsed.communityActions.map(mapCommunityAction)
+      : [],
     shareablePledgeText: String(parsed.shareablePledgeText ?? ''),
   };
 }

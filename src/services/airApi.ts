@@ -1,4 +1,6 @@
-const DEFAULT_TIMEOUT_MS = 25_000;
+import { DEFAULT_API_TIMEOUT_MS } from '../constants/copy.ts';
+
+const HTTP_TIMEOUT_STATUS = 408;
 
 /**
  * Typed HTTP error carrying server status code when available.
@@ -13,13 +15,47 @@ export class ApiRequestError extends Error {
   }
 }
 
+async function parseJsonResponse<TResponse>(response: Response): Promise<TResponse> {
+  let parsed: unknown;
+  try {
+    parsed = await response.json();
+  } catch {
+    throw new ApiRequestError('Received an unreadable response from the server.', response.status);
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new ApiRequestError('Unexpected response format from server.', response.status);
+  }
+
+  const record = parsed as Record<string, unknown>;
+  if (!response.ok) {
+    const serverMessage =
+      typeof record.error === 'string' && record.error.trim().length > 0
+        ? record.error.trim()
+        : 'Request failed. Please try again.';
+    throw new ApiRequestError(serverMessage, response.status);
+  }
+
+  return parsed as TResponse;
+}
+
+function normalizeFetchError(err: unknown): ApiRequestError {
+  if (err instanceof ApiRequestError) {
+    return err;
+  }
+  if (err instanceof Error && err.name === 'AbortError') {
+    return new ApiRequestError('Request timed out. Please try again.', HTTP_TIMEOUT_STATUS);
+  }
+  return new ApiRequestError('Network error while contacting ClearAir service.', 0);
+}
+
 /**
  * Executes a JSON POST request with an AbortController timeout and safe error parsing.
  */
 export async function postJson<TResponse>(
   url: string,
   payload: unknown,
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = DEFAULT_API_TIMEOUT_MS
 ): Promise<TResponse> {
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
@@ -31,36 +67,9 @@ export async function postJson<TResponse>(
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-
-    let parsed: unknown;
-    try {
-      parsed = await response.json();
-    } catch {
-      throw new ApiRequestError('Received an unreadable response from the server.', response.status);
-    }
-
-    if (!parsed || typeof parsed !== 'object') {
-      throw new ApiRequestError('Unexpected response format from server.', response.status);
-    }
-
-    const record = parsed as Record<string, unknown>;
-    if (!response.ok) {
-      const serverMessage =
-        typeof record.error === 'string' && record.error.trim().length > 0
-          ? record.error.trim()
-          : 'Request failed. Please try again.';
-      throw new ApiRequestError(serverMessage, response.status);
-    }
-
-    return parsed as TResponse;
+    return await parseJsonResponse<TResponse>(response);
   } catch (err) {
-    if (err instanceof ApiRequestError) {
-      throw err;
-    }
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new ApiRequestError('Request timed out. Please try again.', 408);
-    }
-    throw new ApiRequestError('Network error while contacting ClearAir service.', 0);
+    throw normalizeFetchError(err);
   } finally {
     clearTimeout(timerId);
   }

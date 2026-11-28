@@ -1,8 +1,22 @@
+import { DEFAULT_FALLBACK_AQI } from '../constants/copy.ts';
 import { CITY_PRESETS, DEFAULT_CITY_NAME } from '../constants/presets.ts';
 import type { HouseholdProfile, LiveAirCheckResult, SmogPlan } from '../types/air.ts';
 import { estimatePm25FromAqi } from '../utils/aqiUtils.ts';
 import { isSafeHttpUrl, sanitizeInputText, sanitizeProfileInput } from '../utils/sanitization.ts';
 import { postJson } from './airApi.ts';
+
+function buildFallbackAirCheck(city: string, fallbackAqi?: number): LiveAirCheckResult {
+  const aqi = fallbackAqi ?? DEFAULT_FALLBACK_AQI;
+  return {
+    city,
+    summary: `Live lookup is temporarily unavailable. Using local guidance for ${city} based on AQI ${aqi}.`,
+    estimatedAqi: aqi,
+    estimatedPm25: estimatePm25FromAqi(aqi),
+    inversionNote:
+      'Keep exterior windows sealed during dawn/evening peaks and ventilate briefly mid-afternoon.',
+    sources: [],
+  };
+}
 
 /**
  * Generates a deterministic offline-safe fallback smog plan tailored to a household's
@@ -15,12 +29,13 @@ export function buildFallbackSmogPlan(profile: HouseholdProfile): SmogPlan {
       (preset) => preset.profile.city.toLowerCase() === safeProfile.city.toLowerCase()
     ) ?? CITY_PRESETS[DEFAULT_CITY_NAME];
 
+  const displayCity = safeProfile.city || matchingPreset.plan.city;
   return {
     ...matchingPreset.plan,
-    city: safeProfile.city || matchingPreset.plan.city,
+    city: displayCity,
     generatedAt: 'Offline Guidance Fallback',
     source: 'fallback',
-    cityBrief: `Showing resilient winter smog guidance for ${safeProfile.city || matchingPreset.plan.city} (AQI ${safeProfile.aqi}). Keep windows sealed during morning inversions, run indoor filtration, and use the afternoon thermal-lift window for brief cross-ventilation.`,
+    cityBrief: `Showing resilient winter smog guidance for ${displayCity} (AQI ${safeProfile.aqi}). Keep windows sealed during morning inversions, run indoor filtration, and use the afternoon thermal-lift window for brief cross-ventilation.`,
   };
 }
 
@@ -84,16 +99,7 @@ export async function checkLocalAir(
     };
   } catch (err) {
     if (options?.allowFallback) {
-      const aqi = options.fallbackAqi ?? 180;
-      return {
-        city: cleanCity,
-        summary: `Live lookup is temporarily unavailable. Using local guidance for ${cleanCity} based on AQI ${aqi}.`,
-        estimatedAqi: aqi,
-        estimatedPm25: estimatePm25FromAqi(aqi),
-        inversionNote:
-          'Keep exterior windows sealed during dawn/evening peaks and ventilate briefly mid-afternoon.',
-        sources: [],
-      };
+      return buildFallbackAirCheck(cleanCity, options.fallbackAqi);
     }
     throw err;
   }
@@ -121,11 +127,7 @@ export async function askAssistant(
 
   const data = await postJson<{ answer?: unknown }>(
     '/api/assistant',
-    {
-      question: cleanQuestion,
-      profile: safeProfile,
-      adoptedTitles: safeTitles,
-    },
+    { question: cleanQuestion, profile: safeProfile, adoptedTitles: safeTitles },
     options?.timeoutMs
   );
 

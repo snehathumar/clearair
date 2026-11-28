@@ -1,24 +1,14 @@
 /** Supported household demographic compositions. */
 export type HouseholdType =
-  | 'Parents & Young Kids'
-  | 'Multi-Gen with Seniors'
-  | 'School-Age Family'
-  | 'Couple / Single';
+  'Parents & Young Kids' | 'Multi-Gen with Seniors' | 'School-Age Family' | 'Couple / Single';
 
 /** Supported primary commuting modes. */
 export type CommuteMode =
-  | 'Car / SUV'
-  | 'Two-Wheeler'
-  | 'Public Transit'
-  | 'Walk / Cycle'
-  | 'Work From Home';
+  'Car / SUV' | 'Two-Wheeler' | 'Public Transit' | 'Walk / Cycle' | 'Work From Home';
 
 /** Supported residential heating and cooking fuel sources. */
 export type HeatingSource =
-  | 'Natural Gas'
-  | 'Electric / Heat Pump'
-  | 'Wood / Coal / Solid Fuel'
-  | 'Space Heaters';
+  'Natural Gas' | 'Electric / Heat Pump' | 'Wood / Coal / Solid Fuel' | 'Space Heaters';
 
 /** Household respiratory vulnerability profiles. */
 export type SensitivityLevel = 'Standard' | 'Asthma / Respiratory' | 'Young Infants / Seniors';
@@ -140,12 +130,7 @@ export type WorkspaceTab = 'planner' | 'indoor' | 'impact' | 'community';
 
 /** EPA-aligned air quality severity tiers. */
 export type AqiLabel =
-  | 'Good'
-  | 'Moderate'
-  | 'Sensitive Groups'
-  | 'Unhealthy'
-  | 'Very Unhealthy'
-  | 'Hazardous';
+  'Good' | 'Moderate' | 'Sensitive Groups' | 'Unhealthy' | 'Very Unhealthy' | 'Hazardous';
 
 /** Visual severity tone token. */
 export type AqiTone = 'good' | 'moderate' | 'caution' | 'alert' | 'severe';

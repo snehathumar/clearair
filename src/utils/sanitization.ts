@@ -1,8 +1,20 @@
 import { PROFILE_BOUNDS } from '../constants/aqi.ts';
 import type { HouseholdProfile, ProfileValidationResult } from '../types/air.ts';
 
-const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const HTML_ANGLE_REGEX = /[<>]/g;
+
+function stripControlChars(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    const isControl =
+      code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31) || code === 127;
+    if (!isControl) {
+      out += value[i];
+    }
+  }
+  return out;
+}
 
 /**
  * Strips ASCII control characters, angle brackets, and excess whitespace from user text.
@@ -11,11 +23,7 @@ export function sanitizeInputText(raw: unknown, maxLength = 400): string {
   if (raw === null || raw === undefined) return '';
   const limit = Number.isFinite(maxLength) && maxLength > 0 ? Math.floor(maxLength) : 400;
   const str = typeof raw === 'string' ? raw : String(raw);
-  return str
-    .replace(CONTROL_CHARS_REGEX, '')
-    .replace(HTML_ANGLE_REGEX, '')
-    .trim()
-    .slice(0, limit);
+  return stripControlChars(str).replace(HTML_ANGLE_REGEX, '').trim().slice(0, limit);
 }
 
 /**
@@ -57,11 +65,7 @@ export function validateProfileInput(input: Partial<HouseholdProfile>): ProfileV
   }
 
   const aqi = Number(input.aqi);
-  if (
-    !Number.isFinite(aqi) ||
-    aqi < PROFILE_BOUNDS.minAqi ||
-    aqi > PROFILE_BOUNDS.maxAqi
-  ) {
+  if (!Number.isFinite(aqi) || aqi < PROFILE_BOUNDS.minAqi || aqi > PROFILE_BOUNDS.maxAqi) {
     errors.aqi = `Enter a valid AQI between ${PROFILE_BOUNDS.minAqi} and ${PROFILE_BOUNDS.maxAqi}.`;
   }
 
@@ -94,9 +98,7 @@ export function sanitizeProfileInput(profile: HouseholdProfile): HouseholdProfil
       )
     : 3;
   const safePm25 =
-    Number.isFinite(profile.pm25) && profile.pm25 > 0
-      ? Math.round(profile.pm25 * 10) / 10
-      : 50;
+    Number.isFinite(profile.pm25) && profile.pm25 > 0 ? Math.round(profile.pm25 * 10) / 10 : 50;
 
   return {
     ...profile,

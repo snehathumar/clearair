@@ -15,9 +15,15 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
+      reporter: ['text', 'html', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/__tests__/**', 'src/test/**', 'src/main.tsx', 'src/types/**'],
+      thresholds: {
+        lines: 80,
+        functions: 75,
+        statements: 78,
+        branches: 65,
+      },
     },
   },
 });

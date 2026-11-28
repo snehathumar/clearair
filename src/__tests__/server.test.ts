@@ -7,10 +7,15 @@ import {
   buildLiveAirPrompt,
   buildSmogPlanPrompt,
 } from '../constants/prompts.ts';
-import { createApiApp, type AiServiceHandlers } from '../server/apiRouter.ts';
-import { extractLiveAirMetrics } from '../server/gemini.ts';
+import { extractLiveAirMetrics } from '../server/geminiClient.ts';
+import { createRateLimiter } from '../server/middleware.ts';
 import { parseSmogPlanResponse } from '../server/planParser.ts';
-import { createRateLimiter } from '../server/security.ts';
+import { createApiApp, type AiServiceHandlers } from '../server/routes.ts';
+import {
+  parseAirCheckRequest,
+  parseAssistantRequest,
+  parseGeneratePlanRequest,
+} from '../server/validators.ts';
 
 async function withTestServer(
   options: Parameters<typeof createApiApp>[0],
@@ -52,21 +57,50 @@ const stubHandlers: AiServiceHandlers = {
   },
 };
 
-describe('Server API Router, Security & Schema Parsing', () => {
-  it('sets security headers and omits X-Powered-By on /api/health', async () => {
+describe('Server Routes, Security Headers, Validators & Schema Parsing', () => {
+  it('sets strict HTTP security headers and omits X-Powered-By on /api/health', async () => {
     await withTestServer({ aiHandlers: stubHandlers }, async (baseUrl) => {
       const res = await fetch(`${baseUrl}/api/health`);
       expect(res.status).toBe(200);
+      expect(res.headers.get('content-security-policy')).toContain("object-src 'none'");
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('x-frame-options')).toBe('DENY');
       expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+      expect(res.headers.get('permissions-policy')).toBe(
+        'camera=(), microphone=(), geolocation=()'
+      );
       expect(res.headers.get('x-powered-by')).toBeNull();
       const body = (await res.json()) as { ok: boolean };
       expect(body.ok).toBe(true);
     });
   });
 
-  it('validates inputs, sanitizes text, and enforces rate limiting', async () => {
+  it('validates payloads directly with runtime type guards', () => {
+    expect(parseGeneratePlanRequest(null).ok).toBe(false);
+    expect(parseGeneratePlanRequest(['invalid']).ok).toBe(false);
+    expect(parseAirCheckRequest({ city: 'a' }).ok).toBe(false);
+    expect(parseAssistantRequest({ question: 'hi' }).ok).toBe(false);
+
+    const validAssistant = parseAssistantRequest({
+      question: 'Is morning outdoor play safe today?',
+      profile: CITY_PRESETS['Milan'].profile,
+      adoptedTitles: ['Bedroom HEPA Zone', ''],
+    });
+    expect(validAssistant.ok).toBe(true);
+    if (validAssistant.ok) {
+      expect(validAssistant.data.adoptedTitles).toEqual(['Bedroom HEPA Zone']);
+    }
+  });
+
+  it('rejects oversized JSON payloads (>100kb) and enforces rate limiting', async () => {
     await withTestServer({ aiHandlers: stubHandlers, rateLimitMax: 3 }, async (baseUrl) => {
+      const oversized = await fetch(`${baseUrl}/api/air-check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ city: 'x'.repeat(120_000) }),
+      });
+      expect(oversized.status).toBe(413);
+
       const badAir = await fetch(`${baseUrl}/api/air-check`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -229,8 +263,8 @@ describe('Server API Router, Security & Schema Parsing', () => {
 
     expect(buildSmogPlanPrompt(CITY_PRESETS['Delhi NCR'].profile)).toContain('Delhi NCR');
     expect(buildLiveAirPrompt('Milan')).toContain('Milan');
-    expect(
-      buildAssistantSystemInstruction(CITY_PRESETS['Milan'].profile, ['HEPA Zone'])
-    ).toContain('HEPA Zone');
+    expect(buildAssistantSystemInstruction(CITY_PRESETS['Milan'].profile, ['HEPA Zone'])).toContain(
+      'HEPA Zone'
+    );
   });
 });

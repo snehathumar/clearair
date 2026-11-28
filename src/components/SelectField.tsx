@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+
 interface SelectFieldProps<T extends string> {
   id: string;
   label: string;
@@ -17,7 +19,7 @@ export function SelectField<T extends string>({
   options,
   onChange,
   className,
-}: SelectFieldProps<T>) {
+}: SelectFieldProps<T>): ReactElement {
   return (
     <div>
       <label htmlFor={id} className="block text-xs font-medium text-slate-700">

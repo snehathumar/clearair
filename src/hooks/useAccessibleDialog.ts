@@ -9,6 +9,45 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+}
+
+function trapTabNavigation(event: KeyboardEvent, container: HTMLElement): void {
+  const focusable = getFocusableElements(container);
+  if (focusable.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const isOutside = !container.contains(document.activeElement);
+
+  if (event.shiftKey && (document.activeElement === first || isOutside)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || isOutside)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function createDialogKeydownHandler(
+  onClose: () => void,
+  container: HTMLDivElement | null
+): (event: KeyboardEvent) => void {
+  return (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key === 'Tab' && container) {
+      trapTabNavigation(event, container);
+    }
+  };
+}
+
 /**
  * Manages modal/drawer keyboard accessibility: traps Tab navigation inside the dialog,
  * closes on Escape, and restores focus to the triggering element on close.
@@ -28,43 +67,13 @@ export function useAccessibleDialog(
 
     const container = containerRef.current;
     if (container) {
-      const focusable = Array.from(
-        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      );
-      const firstTarget = focusable[0] ?? container;
+      const firstTarget = getFocusableElements(container)[0] ?? container;
       firstTarget.focus();
     }
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (event.key === 'Tab' && container) {
-        const focusable = Array.from(
-          container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        );
-        if (focusable.length === 0) {
-          event.preventDefault();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey) {
-          if (document.activeElement === first || !container.contains(document.activeElement)) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (document.activeElement === last || !container.contains(document.activeElement)) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
+    const handleKeyDown = createDialogKeydownHandler(onClose, container);
     document.addEventListener('keydown', handleKeyDown);
+
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       if (previousFocusRef.current && document.contains(previousFocusRef.current)) {

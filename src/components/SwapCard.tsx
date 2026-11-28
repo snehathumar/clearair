@@ -1,4 +1,7 @@
+import type { ReactElement } from 'react';
+import { getAdoptedCardClass } from '../constants/uiStyles.ts';
 import type { SustainableSwap } from '../types/air.ts';
+import { AdoptionToggleButton } from './ui/AdoptionToggleButton.tsx';
 
 interface SwapCardProps {
   swap: SustainableSwap;
@@ -9,12 +12,13 @@ interface SwapCardProps {
 /**
  * Displays a compact habit-vs-sustainable-alternative comparison card.
  */
-export function SwapCard({ swap, isAdopted, onToggleAdopt }: SwapCardProps) {
+export function SwapCard({ swap, isAdopted, onToggleAdopt }: SwapCardProps): ReactElement {
   return (
     <article
-      className={`flex flex-col justify-between rounded-xl border p-5 ${
-        isAdopted ? 'border-teal-300 bg-teal-50/35' : 'border-slate-200 bg-white'
-      }`}
+      className={getAdoptedCardClass(
+        isAdopted,
+        'flex flex-col justify-between rounded-xl border p-5'
+      )}
     >
       <div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -36,23 +40,19 @@ export function SwapCard({ swap, isAdopted, onToggleAdopt }: SwapCardProps) {
         <span className="font-mono-tabular text-xs font-medium text-slate-700">
           -{swap.co2SavedKgPerDay} kg CO2e/day
         </span>
-        <button
-          type="button"
-          aria-pressed={isAdopted}
-          aria-label={
+        <AdoptionToggleButton
+          isAdopted={isAdopted}
+          onToggle={() => onToggleAdopt(swap.id)}
+          ariaLabel={
             isAdopted
               ? `Remove swap "${swap.sustainableAlternative}"`
               : `Adopt swap "${swap.sustainableAlternative}"`
           }
-          onClick={() => onToggleAdopt(swap.id)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 ${
-            isAdopted
-              ? 'bg-teal-700 text-white hover:bg-teal-800'
-              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          {isAdopted ? 'Active Swap' : 'Adopt Swap'}
-        </button>
+          activeLabel="Active Swap"
+          inactiveLabel="Adopt Swap"
+          minHeightClass="min-h-[34px]"
+          showCheck={false}
+        />
       </div>
     </article>
   );

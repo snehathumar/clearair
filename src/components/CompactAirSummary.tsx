@@ -1,4 +1,6 @@
+import type { ReactElement } from 'react';
 import { MessageSquare } from 'lucide-react';
+import { FOCUS_RING_DARK } from '../constants/uiStyles.ts';
 import type { AqiClassification, HouseholdProfile, ImpactSummary, SmogPlan } from '../types/air.ts';
 import { formatAqiLabel, getAqiToneClass } from '../utils/aqiUtils.ts';
 
@@ -19,7 +21,7 @@ export function CompactAirSummary({
   aqiInfo,
   impact,
   onOpenAssistant,
-}: CompactAirSummaryProps) {
+}: CompactAirSummaryProps): ReactElement {
   const toneTextClass = getAqiToneClass(aqiInfo.tone);
 
   return (
@@ -53,7 +55,7 @@ export function CompactAirSummary({
         <button
           type="button"
           onClick={onOpenAssistant}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+          className={`inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 whitespace-nowrap shrink-0 ${FOCUS_RING_DARK}`}
         >
           <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Ask Assistant</span>

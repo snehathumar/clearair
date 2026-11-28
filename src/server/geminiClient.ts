@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { PROFILE_BOUNDS } from '../constants/aqi.ts';
 import {
   buildAssistantSystemInstruction,
   buildLiveAirPrompt,
@@ -6,10 +7,18 @@ import {
   GEMINI_MODEL_NAME,
   SYSTEM_INSTRUCTION_PLAN,
 } from '../constants/prompts.ts';
-import type { HouseholdProfile, LiveAirCheckResult, SmogPlan } from '../types/air.ts';
+import type {
+  GroundingSource,
+  HouseholdProfile,
+  LiveAirCheckResult,
+  SmogPlan,
+} from '../types/air.ts';
+import { isSafeHttpUrl } from '../utils/sanitization.ts';
 import { parseSmogPlanResponse } from './planParser.ts';
 import { SMOG_PLAN_SCHEMA } from './planSchema.ts';
-import { isSafeHttpUrl } from './security.ts';
+
+const MAX_GROUNDING_SOURCES = 4;
+const MIN_PM25_METRIC = 1;
 
 let cachedClient: { apiKey: string; client: GoogleGenAI } | null = null;
 
@@ -25,11 +34,7 @@ function getAiClient(): GoogleGenAI {
   }
   const client = new GoogleGenAI({
     apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
   cachedClient = { apiKey, client };
   return client;
@@ -44,15 +49,26 @@ export function extractLiveAirMetrics(summary: string): {
 } {
   const aqiMatch = summary.match(/\bAQI\s*(?:of|around|is|near|:)?\s*(\d{2,3})\b/i);
   const pmMatch = summary.match(/\bPM2\.5\s*(?:of|around|is|near|:)?\s*(\d{1,3}(?:\.\d+)?)\b/i);
-  const estimatedAqi = aqiMatch ? Number(aqiMatch[1]) : null;
-  const estimatedPm25 = pmMatch ? Number(pmMatch[1]) : null;
+  const aqi = aqiMatch ? Number(aqiMatch[1]) : null;
+  const pm25 = pmMatch ? Number(pmMatch[1]) : null;
 
   return {
     estimatedAqi:
-      estimatedAqi !== null && estimatedAqi >= 10 && estimatedAqi <= 999 ? estimatedAqi : null,
+      aqi !== null && aqi >= PROFILE_BOUNDS.minAqi && aqi <= PROFILE_BOUNDS.maxAqi ? aqi : null,
     estimatedPm25:
-      estimatedPm25 !== null && estimatedPm25 >= 1 && estimatedPm25 <= 999 ? estimatedPm25 : null,
+      pm25 !== null && pm25 >= MIN_PM25_METRIC && pm25 <= PROFILE_BOUNDS.maxAqi ? pm25 : null,
   };
+}
+
+function extractSafeSources(rawChunks: unknown[]): GroundingSource[] {
+  return rawChunks
+    .map((chunk) => {
+      const web = (chunk as { web?: { title?: string; uri?: string } }).web;
+      if (!web?.uri || !isSafeHttpUrl(web.uri)) return null;
+      return { title: web.title || web.uri, uri: web.uri };
+    })
+    .filter((item): item is GroundingSource => item !== null)
+    .slice(0, MAX_GROUNDING_SOURCES);
 }
 
 /**
@@ -75,7 +91,6 @@ export async function generateTailoredSmogPlan(profile: HouseholdProfile): Promi
   if (!rawText) {
     throw new Error('The AI model returned an empty response. Please try again.');
   }
-
   return parseSmogPlanResponse(rawText, profile.city);
 }
 
@@ -95,15 +110,6 @@ export async function checkLocalWinterAir(city: string): Promise<LiveAirCheckRes
 
   const summary = (response.text ?? '').trim();
   const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-  const sources = rawChunks
-    .map((chunk) => {
-      const web = (chunk as { web?: { title?: string; uri?: string } }).web;
-      if (!web?.uri || !isSafeHttpUrl(web.uri)) return null;
-      return { title: web.title || web.uri, uri: web.uri };
-    })
-    .filter((item): item is { title: string; uri: string } => item !== null)
-    .slice(0, 4);
-
   const { estimatedAqi, estimatedPm25 } = extractLiveAirMetrics(summary);
 
   return {
@@ -113,7 +119,7 @@ export async function checkLocalWinterAir(city: string): Promise<LiveAirCheckRes
     estimatedPm25,
     inversionNote:
       'Use mid-afternoon thermal lift windows for brief cross-ventilation and keep filters running overnight.',
-    sources,
+    sources: extractSafeSources(rawChunks),
   };
 }
 

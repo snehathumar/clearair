@@ -1,36 +1,21 @@
+import type { ReactElement } from 'react';
+import { PROFILE_BOUNDS } from '../constants/aqi.ts';
 import {
   COMMUTE_MODES,
   HEATING_SOURCES,
   HOUSEHOLD_TYPES,
   SENSITIVITY_LEVELS,
 } from '../constants/options.ts';
-import type {
-  CommuteMode,
-  HeatingSource,
-  HouseholdType,
-  SensitivityLevel,
-} from '../types/air.ts';
+import { INPUT_BASE_CLASS } from '../constants/uiStyles.ts';
 import { SelectField } from './SelectField.tsx';
-
-export interface TailorFormValues {
-  city: string;
-  aqi: string;
-  householdType: HouseholdType;
-  householdSize: string;
-  commuteMode: CommuteMode;
-  heatingSource: HeatingSource;
-  sensitivity: SensitivityLevel;
-  lifestyleNotes: string;
-}
+import type { TailorFormValues } from './tailorFormUtils.ts';
+import { FormInputField } from './ui/FormInputField.tsx';
 
 interface TailorPlanFormFieldsProps {
   values: TailorFormValues;
   fieldErrors: Record<string, string>;
   onChange: <K extends keyof TailorFormValues>(field: K, value: TailorFormValues[K]) => void;
 }
-
-const INPUT_CLASS =
-  'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1';
 
 /**
  * Controlled form fields for household location, AQI, commute, fuel, and sensitivity inputs.
@@ -39,48 +24,30 @@ export function TailorPlanFormFields({
   values,
   fieldErrors,
   onChange,
-}: TailorPlanFormFieldsProps) {
+}: TailorPlanFormFieldsProps): ReactElement {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="profile-city" className="block text-xs font-medium text-slate-700">
-            City or Neighborhood
-          </label>
-          <input
-            id="profile-city"
-            type="text"
-            value={values.city}
-            onChange={(e) => onChange('city', e.target.value)}
-            placeholder="e.g., Delhi NCR, Lahore, Milan"
-            className={INPUT_CLASS}
-          />
-          {fieldErrors.city && (
-            <p role="alert" className="mt-1 text-xs text-rose-700">
-              {fieldErrors.city}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="profile-aqi" className="block text-xs font-medium text-slate-700">
-            Current Local AQI (10–999)
-          </label>
-          <input
-            id="profile-aqi"
-            type="number"
-            min={10}
-            max={999}
-            value={values.aqi}
-            onChange={(e) => onChange('aqi', e.target.value)}
-            className={`${INPUT_CLASS} font-mono-tabular`}
-          />
-          {fieldErrors.aqi && (
-            <p role="alert" className="mt-1 text-xs text-rose-700">
-              {fieldErrors.aqi}
-            </p>
-          )}
-        </div>
+        <FormInputField
+          id="profile-city"
+          label="City or Neighborhood"
+          type="text"
+          value={values.city}
+          error={fieldErrors.city}
+          placeholder="e.g., Delhi NCR, Lahore, Milan"
+          onChange={(v) => onChange('city', v)}
+        />
+        <FormInputField
+          id="profile-aqi"
+          label={`Current Local AQI (${PROFILE_BOUNDS.minAqi}–${PROFILE_BOUNDS.maxAqi})`}
+          type="number"
+          min={PROFILE_BOUNDS.minAqi}
+          max={PROFILE_BOUNDS.maxAqi}
+          value={values.aqi}
+          error={fieldErrors.aqi}
+          mono
+          onChange={(v) => onChange('aqi', v)}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -90,28 +57,19 @@ export function TailorPlanFormFields({
           value={values.householdType}
           options={HOUSEHOLD_TYPES}
           onChange={(v) => onChange('householdType', v)}
-          className={INPUT_CLASS}
+          className={INPUT_BASE_CLASS}
         />
-
-        <div>
-          <label htmlFor="profile-size" className="block text-xs font-medium text-slate-700">
-            Household Size (People)
-          </label>
-          <input
-            id="profile-size"
-            type="number"
-            min={1}
-            max={20}
-            value={values.householdSize}
-            onChange={(e) => onChange('householdSize', e.target.value)}
-            className={`${INPUT_CLASS} font-mono-tabular`}
-          />
-          {fieldErrors.householdSize && (
-            <p role="alert" className="mt-1 text-xs text-rose-700">
-              {fieldErrors.householdSize}
-            </p>
-          )}
-        </div>
+        <FormInputField
+          id="profile-size"
+          label="Household Size (People)"
+          type="number"
+          min={PROFILE_BOUNDS.minHouseholdSize}
+          max={PROFILE_BOUNDS.maxHouseholdSize}
+          value={values.householdSize}
+          error={fieldErrors.householdSize}
+          mono
+          onChange={(v) => onChange('householdSize', v)}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -121,7 +79,7 @@ export function TailorPlanFormFields({
           value={values.commuteMode}
           options={COMMUTE_MODES}
           onChange={(v) => onChange('commuteMode', v)}
-          className={INPUT_CLASS}
+          className={INPUT_BASE_CLASS}
         />
         <SelectField
           id="profile-heating"
@@ -129,7 +87,7 @@ export function TailorPlanFormFields({
           value={values.heatingSource}
           options={HEATING_SOURCES}
           onChange={(v) => onChange('heatingSource', v)}
-          className={INPUT_CLASS}
+          className={INPUT_BASE_CLASS}
         />
       </div>
 
@@ -139,7 +97,7 @@ export function TailorPlanFormFields({
         value={values.sensitivity}
         options={SENSITIVITY_LEVELS}
         onChange={(v) => onChange('sensitivity', v)}
-        className={INPUT_CLASS}
+        className={INPUT_BASE_CLASS}
       />
 
       <div>
@@ -152,7 +110,7 @@ export function TailorPlanFormFields({
           value={values.lifestyleNotes}
           onChange={(e) => onChange('lifestyleNotes', e.target.value)}
           placeholder="e.g., 7:30 AM school walk, ground floor apartment, toddler naps at noon..."
-          className={INPUT_CLASS}
+          className={INPUT_BASE_CLASS}
         />
       </div>
     </>

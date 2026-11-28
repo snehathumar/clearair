@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CITY_PRESETS } from '../constants/presets.ts';
-import {
-  askAssistant,
-  checkLocalAir,
-  generateTailoredPlan,
-} from '../services/aiService.ts';
+import { askAssistant, checkLocalAir, generateTailoredPlan } from '../services/aiService.ts';
 
 describe('aiService', () => {
   const sampleProfile = CITY_PRESETS['Delhi NCR'].profile;

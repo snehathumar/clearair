@@ -1,4 +1,6 @@
 import React from 'react';
+import { ERROR_BOUNDARY_COPY } from '../constants/copy.ts';
+import { BTN_PRIMARY_TEAL } from '../constants/uiStyles.ts';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -27,18 +29,15 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         >
           <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
             <h1 className="font-display text-xl font-bold text-slate-900">
-              Something went wrong
+              {ERROR_BOUNDARY_COPY.heading}
             </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              ClearAir encountered an unexpected rendering error. Reload the page to restore your
-              saved household plan.
-            </p>
+            <p className="mt-2 text-sm text-slate-600">{ERROR_BOUNDARY_COPY.body}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+              className={`${BTN_PRIMARY_TEAL} mt-5 px-4 py-2 text-sm`}
             >
-              Reload Application
+              {ERROR_BOUNDARY_COPY.reloadAction}
             </button>
           </div>
         </div>
