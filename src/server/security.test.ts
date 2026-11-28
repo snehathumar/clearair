@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRateLimiter, isSafeHttpUrl } from './security';
+import { createRateLimiter, isSafeHttpUrl, sanitizeInputText } from './security.ts';
 
 test('isSafeHttpUrl allows public http/https URLs and blocks unsafe schemes or private hosts', () => {
   assert.equal(isSafeHttpUrl('https://aqicn.org/city/delhi/'), true);
@@ -14,6 +14,12 @@ test('isSafeHttpUrl allows public http/https URLs and blocks unsafe schemes or p
   assert.equal(isSafeHttpUrl('http://10.0.0.5/internal'), false);
   assert.equal(isSafeHttpUrl('http://192.168.1.1/router'), false);
   assert.equal(isSafeHttpUrl('not-a-url'), false);
+});
+
+test('sanitizeInputText strips control characters and enforces maxLength', () => {
+  assert.equal(sanitizeInputText('  Delhi\u0000 NCR\u0007  ', 20), 'Delhi NCR');
+  assert.equal(sanitizeInputText('abcdef', 3), 'abc');
+  assert.equal(sanitizeInputText(null, 10), '');
 });
 
 test('createRateLimiter enforces per-key limits and resets after window expires', () => {
@@ -32,11 +38,9 @@ test('createRateLimiter enforces per-key limits and resets after window expires'
   assert.equal(r3.allowed, false);
   assert.ok(r3.retryAfterSeconds >= 9);
 
-  // Separate client IP has independent quota
   const otherIp = limiter('5.6.7.8', t0 + 1000);
   assert.equal(otherIp.allowed, true);
 
-  // Resets after windowMs elapses
   const afterWindow = limiter('1.2.3.4', t0 + 10_001);
   assert.equal(afterWindow.allowed, true);
 });

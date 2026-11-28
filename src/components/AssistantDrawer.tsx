@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Send, X } from 'lucide-react';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import type { ChatMessage, HouseholdProfile } from '../types/air';
@@ -31,6 +31,13 @@ export function AssistantDrawer({
   const [input, setInput] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [isOpen, messages.length, isSending]);
 
   if (!isOpen) return null;
 
@@ -82,7 +89,12 @@ export function AssistantDrawer({
         </div>
 
         {/* Conversation Area */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-busy={isSending}
+          className="flex-1 space-y-4 overflow-y-auto p-5"
+        >
           {messages.length === 0 && (
             <div className="space-y-3">
               <p className="text-sm leading-relaxed text-slate-600">
@@ -139,6 +151,7 @@ export function AssistantDrawer({
               {error}
             </div>
           )}
+          <div ref={logEndRef} />
         </div>
 
         {/* Input Form */}

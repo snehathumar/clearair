@@ -1,3 +1,7 @@
+/**
+ * Validates that an external URL uses http/https and does not target
+ * loopback, link-local, or private network ranges.
+ */
 export function isSafeHttpUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl.trim());
@@ -23,18 +27,31 @@ export function isSafeHttpUrl(rawUrl: string): boolean {
   }
 }
 
+/**
+ * Strips ASCII control characters (except newlines/tabs when allowed) and trims text.
+ */
+export function sanitizeInputText(raw: unknown, maxLength: number): string {
+  const str = typeof raw === 'string' ? raw : String(raw ?? '');
+  return str
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLength);
+}
+
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   retryAfterSeconds: number;
 }
 
+/**
+ * Creates a bounded in-memory per-key fixed-window rate limiter.
+ */
 export function createRateLimiter(options: { windowMs: number; maxRequests: number }) {
   const { windowMs, maxRequests } = options;
   const buckets = new Map<string, { count: number; resetAt: number }>();
 
   return function checkLimit(key: string, now = Date.now()): RateLimitResult {
-    // Bound map growth by pruning expired entries periodically
     if (buckets.size > 500) {
       for (const [k, entry] of buckets.entries()) {
         if (entry.resetAt <= now) {

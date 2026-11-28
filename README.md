@@ -27,27 +27,38 @@ ClearAir is a GenAI-powered assistant that helps families and communities naviga
 ## Project Structure
 
 ```text
-├── server.ts                        # Express + Vite server, API routes, rate limiting, security headers
+├── server.ts                        # Express + Vite entry point
 ├── index.html                       # Document metadata & typography setup
 ├── src/
-│   ├── App.tsx                      # Main workspace state and view orchestration
+│   ├── App.tsx                      # Root workspace shell & view routing
+│   ├── main.tsx                     # App mount wrapped in ErrorBoundary
 │   ├── index.css                    # Tailwind CSS v4 entry & typography utilities
 │   ├── types/
 │   │   └── air.ts                   # Shared domain interfaces
 │   ├── data/
-│   │   └── presets.ts               # Deterministic winter-smog city presets
+│   │   ├── presets.ts               # Deterministic winter-smog city presets
+│   │   └── presets.test.ts          # Preset integrity tests (node:test)
+│   ├── services/
+│   │   └── airApi.ts                # Typed frontend API client
 │   ├── utils/
 │   │   ├── impactCalculator.ts      # AQI classification, PM2.5 conversion, impact math & validation
 │   │   └── impactCalculator.test.ts # Unit tests (node:test)
 │   ├── hooks/
-│   │   └── useAccessibleDialog.ts   # Focus trap, Escape-to-close, and focus restoration
+│   │   ├── useAccessibleDialog.ts   # Focus trap, Escape-to-close, and focus restoration
+│   │   └── useClearAirWorkspace.ts  # Workspace state, persistence, and AI action handlers
 │   ├── server/
-│   │   ├── gemini.ts                # Server-side @google/genai integration
-│   │   ├── security.ts              # URL validation and in-memory rate limiter
+│   │   ├── apiRouter.ts             # Express API router, validation, rate limiting & security headers
+│   │   ├── apiRouter.test.ts        # HTTP API integration tests (node:test)
+│   │   ├── gemini.ts                # Server-side @google/genai client & orchestration
+│   │   ├── planSchema.ts            # Structured JSON schema, prompt builder & response parser
+│   │   ├── planSchema.test.ts       # Schema parser & metric extraction tests (node:test)
+│   │   ├── security.ts              # URL validation, text sanitization & rate limiter
 │   │   └── security.test.ts         # Security unit tests (node:test)
 │   └── components/
+│       ├── ErrorBoundary.tsx        # Graceful render error recovery UI
 │       ├── TopBar.tsx               # Navigation header
-│       ├── AirBriefingHero.tsx      # Hero briefing, live air lookup & 4-column KPI strip
+│       ├── AirBriefingHero.tsx      # Hero briefing & live air lookup
+│       ├── ImpactKpiStrip.tsx       # 4-column live household KPI strip
 │       ├── DailyPlannerView.tsx     # Filterable routine checklist & lifestyle swaps
 │       ├── IndoorAirView.tsx        # DIY filtration guide & IAQ hacks grid
 │       ├── ImpactLedgerView.tsx     # Swaps comparison & tabular impact ledger
